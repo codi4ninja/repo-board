@@ -1,0 +1,42 @@
+const assert = require("node:assert/strict");
+const { readFileSync } = require("node:fs");
+const { join, resolve } = require("node:path");
+const { test } = require("node:test");
+const { buildOptions } = require("../build.cjs");
+
+const root = resolve(__dirname, "..", "..");
+
+test("cada plataforma genera el formato y la carpeta correspondientes", () => {
+  for (const [platform, folder, builder, target, nodeName] of [
+    ["win32", "windows", "windows", "nsis", "node.exe"],
+    ["darwin", "macos", "mac", "dmg", "node"],
+    ["linux", "linux", "linux", "AppImage", "node"],
+  ]) {
+    const options = buildOptions(platform, "x64", "backend", "license");
+    const [[selectedPlatform, targets]] = options.targets;
+    assert.equal(selectedPlatform.name, builder);
+    assert.deepEqual([...targets.values()], [[target]]);
+    assert.equal(options.config.directories.output, join(root, "dist", folder));
+    assert.equal(options.config.extraResources[3].to, nodeName);
+  }
+});
+
+test("se rechazan plataformas y arquitecturas no admitidas", () => {
+  assert.throws(() => buildOptions("freebsd", "x64", "backend", "license"), /no compatible/);
+  assert.throws(() => buildOptions("win32", "arm64", "backend", "license"), /no compatible/);
+  assert.doesNotThrow(() => buildOptions("darwin", "arm64", "backend", "license"));
+  assert.doesNotThrow(() => buildOptions("linux", "arm64", "backend", "license"));
+});
+
+test("el instalador permite elegir los idiomas de la interfaz", () => {
+  const { config } = buildOptions("win32", "x64", "backend", "license");
+  assert.equal(config.nsis.artifactName, "Repo Board Setup ${version}.${ext}");
+  assert.equal(config.nsis.displayLanguageSelector, true);
+  assert.deepEqual(config.nsis.installerLanguages, ["ca_ES", "eu_ES", "gl_ES", "es_ES", "en_US", "fr_FR", "pt_PT", "it_IT", "de_DE"]);
+  assert.equal(config.nsis.include, join(root, "electron", "installer.nsh"));
+  assert.ok(config.files.includes("install-language.cjs"));
+  const names = { ca_ES: "Catalan", eu_ES: "Basque", gl_ES: "Galician", es_ES: "SpanishInternational", en_US: "English", fr_FR: "French", pt_PT: "Portuguese", it_IT: "Italian", de_DE: "German" };
+  const script = readFileSync(config.nsis.include, "utf8");
+  assert.deepEqual([...script.matchAll(/!insertmacro MUI_LANGUAGE "([^"]+)"/g)].map((match) => match[1]),
+    config.nsis.installerLanguages.map((language) => names[language]));
+});

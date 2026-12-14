@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Novedades de Repo Board (ejemplo)</title>
+    <link>https://example.com/novedades</link>
+    <description>Canal de ejemplo para probar fuentes RSS en Databoard.</description>
+    <item>
+      <title>Nueva página Databoard</title>
+      <link>https://example.com/novedades/databoard</link>
+      <author>equipo@example.com</author>
+      <category>Producto</category>
+      <pubDate>Mon, 18 May 2026 09:00:00 GMT</pubDate>
+      <description>Consulta archivos CSV, JSON, XML y RSS en una tabla buscable y ordenable.</description>
+    </item>
+    <item>
+      <title>Los avisos incluyen el autor</title>
+      <link>https://example.com/novedades/avisos-autor</link>
+      <author>equipo@example.com</author>
+      <category>Producto</category>
+      <pubDate>Fri, 15 May 2026 12:30:00 GMT</pubDate>
+      <description>Cada notificación indica quién abrió el PR o hizo el último commit.</description>
+    </item>
+    <item>
+      <title>Borrado seguro de ramas obsoletas</title>
+      <link>https://example.com/novedades/borrado-seguro</link>
+      <author>seguridad@example.com</author>
+      <category>Seguridad</category>
+      <pubDate>Wed, 13 May 2026 08:15:00 GMT</pubDate>
+      <description>Para borrar una rama hay que escribir su nombre como confirmación.</description>
+    </item>
+    <item>
+      <title>Selector de contribuidores</title>
+      <link>https://example.com/novedades/contribuidores</link>
+      <author>equipo@example.com</author>
+      <category>Producto</category>
+      <pubDate>Mon, 11 May 2026 16:45:00 GMT</pubDate>
+      <description>Filtra el tablero por persona desde la cabecera.</description>
+    </item>
+    <item>
+      <title>Mejoras de rendimiento en la sincronización</title>
+      <link>https://example.com/novedades/rendimiento</link>
+      <author>plataforma@example.com</author>
+      <category>Plataforma</category>
+      <pubDate>Thu, 07 May 2026 10:00:00 GMT</pubDate>
+      <description>La actualización de repositorios es más rápida y gasta menos cuota de GitHub.</description>
+    </item>
+    <item>
+      <title>Favicon propio para cada página</title>
+      <link>https://example.com/novedades/favicon</link>
+      <author>equipo@example.com</author>
+      <category>Producto</category>
+      <pubDate>Tue, 05 May 2026 14:20:00 GMT</pubDate>
+      <description>Repoboard en verde y Databoard en naranja.</description>
+    </item>
+  </channel>
+</rss>

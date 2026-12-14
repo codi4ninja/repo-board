@@ -1,0 +1,22 @@
+{
+  "name": "repo-board",
+  "private": true,
+  "workspaces": [
+    "apps/api",
+    "apps/web",
+    "electron"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @repo-board/api\" \"npm run dev -w @repo-board/web\"",
+    "desktop": "npm run build -w @repo-board/api && npm run start -w @repo-board/desktop",
+    "desktop:dist": "npm run build && npm run dist:win -w @repo-board/desktop",
+    "desktop:dist:mac": "npm run build && npm run dist:mac -w @repo-board/desktop",
+    "desktop:dist:linux": "npm run build && npm run dist:linux -w @repo-board/desktop",
+    "build": "npm run build -w @repo-board/api && npm run build -w @repo-board/web",
+    "typecheck": "npm run typecheck -w @repo-board/api && npm run typecheck -w @repo-board/web"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "typescript": "^5.7.3"
+  }
+}

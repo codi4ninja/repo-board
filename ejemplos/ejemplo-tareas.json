@@ -1,0 +1,15 @@
+{
+  "generado": "2026-05-20",
+  "tareas": [
+    { "id": "T-101", "titulo": "Migrar autenticación a OAuth", "estado": "En curso", "prioridad": 1, "responsable": { "nombre": "Ana Ruiz", "equipo": "Backend" }, "etiquetas": ["seguridad", "api"], "estimacionHoras": 24, "vence": "2026-06-05" },
+    { "id": "T-102", "titulo": "Rediseñar pantalla de ajustes", "estado": "Pendiente", "prioridad": 3, "responsable": { "nombre": "Luis Gómez", "equipo": "Frontend" }, "etiquetas": ["ux"], "estimacionHoras": 16, "vence": "2026-06-12" },
+    { "id": "T-103", "titulo": "Optimizar consulta de informes", "estado": "Hecho", "prioridad": 2, "responsable": { "nombre": "Marta Soler", "equipo": "Datos" }, "etiquetas": ["rendimiento", "sql"], "estimacionHoras": 8, "vence": "2026-05-15" },
+    { "id": "T-104", "titulo": "Añadir exportación a CSV", "estado": "En curso", "prioridad": 2, "responsable": { "nombre": "Ana Ruiz", "equipo": "Backend" }, "etiquetas": ["api"], "estimacionHoras": 12, "vence": "2026-06-01" },
+    { "id": "T-105", "titulo": "Corregir fallo de zona horaria", "estado": "Pendiente", "prioridad": 1, "responsable": { "nombre": "Jorge Pla", "equipo": "Backend" }, "etiquetas": ["bug"], "estimacionHoras": 4, "vence": "2026-05-28" },
+    { "id": "T-106", "titulo": "Documentar la API pública", "estado": "Bloqueado", "prioridad": 4, "responsable": { "nombre": "Marta Soler", "equipo": "Datos" }, "etiquetas": ["docs"], "estimacionHoras": 20, "vence": "2026-07-01" },
+    { "id": "T-107", "titulo": "Pruebas de carga del gateway", "estado": "Pendiente", "prioridad": 2, "responsable": { "nombre": "Jorge Pla", "equipo": "Backend" }, "etiquetas": ["rendimiento"], "estimacionHoras": 18, "vence": "2026-06-20" },
+    { "id": "T-108", "titulo": "Modo oscuro", "estado": "En curso", "prioridad": 3, "responsable": { "nombre": "Luis Gómez", "equipo": "Frontend" }, "etiquetas": ["ux", "css"], "estimacionHoras": 14, "vence": "2026-06-10" },
+    { "id": "T-109", "titulo": "Alertas por correo", "estado": "Hecho", "prioridad": 3, "responsable": { "nombre": "Ana Ruiz", "equipo": "Backend" }, "etiquetas": ["notificaciones"], "estimacionHoras": 10, "vence": "2026-05-10" },
+    { "id": "T-110", "titulo": "Limpieza de ramas obsoletas", "estado": "Pendiente", "prioridad": 5, "responsable": null, "etiquetas": [], "estimacionHoras": 2, "vence": null }
+  ]
+}

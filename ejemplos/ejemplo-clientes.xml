@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<clientes>
+  <cliente id="C001" activo="true">
+    <nombre>Acme Industrial</nombre>
+    <pais>España</pais>
+    <ciudad>Madrid</ciudad>
+    <contacto>compras@acme.example</contacto>
+    <empleados>420</empleados>
+    <alta>2019-03-14</alta>
+  </cliente>
+  <cliente id="C002" activo="true">
+    <nombre>Globex Iberia</nombre>
+    <pais>España</pais>
+    <ciudad>Barcelona</ciudad>
+    <contacto>hola@globex.example</contacto>
+    <empleados>150</empleados>
+    <alta>2020-07-01</alta>
+  </cliente>
+  <cliente id="C003" activo="false">
+    <nombre>Initech</nombre>
+    <pais>Portugal</pais>
+    <ciudad>Lisboa</ciudad>
+    <contacto>info@initech.example</contacto>
+    <empleados>75</empleados>
+    <alta>2018-11-22</alta>
+  </cliente>
+  <cliente id="C004" activo="true">
+    <nombre>Umbrella Corp</nombre>
+    <pais>Francia</pais>
+    <ciudad>Lyon</ciudad>
+    <contacto>ventas@umbrella.example</contacto>
+    <empleados>980</empleados>
+    <alta>2021-02-09</alta>
+  </cliente>
+  <cliente id="C005" activo="true">
+    <nombre>Soylent</nombre>
+    <pais>Italia</pais>
+    <ciudad>Milán</ciudad>
+    <contacto>ordini@soylent.example</contacto>
+    <empleados>310</empleados>
+    <alta>2022-05-30</alta>
+  </cliente>
+  <cliente id="C006" activo="false">
+    <nombre>Hooli</nombre>
+    <pais>Alemania</pais>
+    <ciudad>Múnich</ciudad>
+    <contacto>kontakt@hooli.example</contacto>
+    <empleados>2300</empleados>
+    <alta>2017-09-18</alta>
+  </cliente>
+  <cliente id="C007" activo="true">
+    <nombre>Stark Logistics</nombre>
+    <pais>España</pais>
+    <ciudad>Valencia</ciudad>
+    <contacto>pedidos@stark.example</contacto>
+    <empleados>640</empleados>
+    <alta>2023-01-12</alta>
+  </cliente>
+  <cliente id="C008" activo="true">
+    <nombre>Wayne Systems</nombre>
+    <pais>Reino Unido</pais>
+    <ciudad>Londres</ciudad>
+    <contacto>sales@wayne.example</contacto>
+    <empleados>1200</empleados>
+    <alta>2024-04-03</alta>
+  </cliente>
+</clientes>

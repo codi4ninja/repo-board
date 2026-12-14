@@ -1,0 +1,19 @@
+{
+  "name": "@repo-board/desktop",
+  "version": "1.1.0",
+  "description": "Repo Board para escritorio",
+  "private": true,
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "node build.cjs win32",
+    "dist:mac": "node build.cjs darwin",
+    "dist:linux": "node build.cjs linux",
+    "test": "node --test --test-concurrency=1 test/*.test.cjs",
+    "test:packaged": "node --test test/packaged.cjs"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}
