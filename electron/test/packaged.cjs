@@ -48,6 +48,7 @@ test("la aplicación empaquetada arranca sin Node externo y sirve la API y la in
     try { return (await fetch(`${origin}/api/health`, { signal: AbortSignal.timeout(1000) })).ok; } catch { return false; }
   }, `La aplicación empaquetada no arrancó: ${output}`);
   await access(join(userData, "data", "repo-board.sqlite"));
+  await access(join(root, "dist", "windows", "win-unpacked", "resources", "CHANGELOG.md"));
 
   const html = await (await fetch(origin)).text();
   assert.match(html, /<div id="root">/);

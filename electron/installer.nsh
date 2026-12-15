@@ -26,6 +26,27 @@
   !insertmacro MUI_LANGUAGE "German"
 !macroend
 
+!macro customHeader
+  LangString releaseNotesTitle ${LANG_CATALAN} "Historial de canvis"
+  LangString releaseNotesTitle ${LANG_BASQUE} "Aldaketen historia"
+  LangString releaseNotesTitle ${LANG_GALICIAN} "Historial de cambios"
+  LangString releaseNotesTitle ${LANG_SPANISHINTERNATIONAL} "Historial de cambios"
+  LangString releaseNotesTitle ${LANG_ENGLISH} "Release notes"
+  LangString releaseNotesTitle ${LANG_FRENCH} "Historique des modifications"
+  LangString releaseNotesTitle ${LANG_PORTUGUESE} "Historico de alteracoes"
+  LangString releaseNotesTitle ${LANG_ITALIAN} "Cronologia delle modifiche"
+  LangString releaseNotesTitle ${LANG_GERMAN} "Versionshinweise"
+!macroend
+
+!macro customPageAfterChangeDir
+  !define MUI_PAGE_HEADER_TEXT "$(releaseNotesTitle)"
+  !define MUI_PAGE_HEADER_SUBTEXT ""
+  !define MUI_LICENSEPAGE_TEXT_TOP "$(releaseNotesTitle)"
+  !define MUI_LICENSEPAGE_TEXT_BOTTOM " "
+  !define MUI_LICENSEPAGE_BUTTON "$(^NextBtn)"
+  !insertmacro MUI_PAGE_LICENSE "$%REPO_BOARD_NSIS_CHANGELOG%"
+!macroend
+
 !macro customInstall
   ClearErrors
   FileOpen $0 "$INSTDIR\repo-board-install-language" w

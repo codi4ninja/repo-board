@@ -14,6 +14,7 @@ import { api } from "./api";
 import { DataBoardPage, DataSettingsDialog } from "./DataBoard";
 import { NotesBoardPage } from "./NotesBoard";
 import { RepoBrowser, type CatalogRepository } from "./RepoBrowser";
+import { matchesRepoSearch, repoSearchTerms } from "./repo-search";
 import { findJiraTickets, JiraLinks, type JiraSettings } from "./jira";
 import { getLanguage, isLanguage, LANGUAGES, LANGUAGE_STORAGE_KEY, localizeApiError, setLanguage, staleReason, t, tf, type Language, type Message } from "./i18n";
 import { version as appVersion } from "../../../electron/package.json";
@@ -151,8 +152,8 @@ function ciClass(ci: string): string {
   return "warning";
 }
 
-function matchesSearch(pull: Pull, search: string): boolean {
-  return `${pull.title} ${pull.headRefName} ${pull.author?.login ?? ""} ${pull.number}`.toLowerCase().includes(search);
+function matchesSearch(pull: Pull, terms: string[]): boolean {
+  return matchesRepoSearch(`${pull.title} ${pull.headRefName} ${pull.author?.login ?? ""} ${pull.number}`, terms);
 }
 
 function playNotificationSound(context: AudioContext, tone: NotificationTone | undefined): void {
@@ -382,7 +383,8 @@ function App() {
   const [highlightedElement, setHighlightedElement] = useState<{ repoId: number; type: string; reference: string } | null>(null);
   const boardSearchInput = useRef<HTMLInputElement>(null);
   const [cicdDraft, setCicdDraft] = useState("");
-  const search = searchDraft.trim().toLowerCase();
+  const search = repoSearchTerms(searchDraft).join(",");
+  const searchTerms = useMemo(() => repoSearchTerms(search), [search]);
   const focusedNotification = notificationFocus?.spaceId === spaceId ? notificationFocus : null;
   const focusedRepoId = focusedNotification?.repoId;
   const events = eventsQuery.data ?? [];
@@ -687,7 +689,7 @@ function App() {
   function changeBoardSearch(value: string) {
     setNotificationFocus(null);
     setSearchDraft(value);
-    if (focusedNotification || value.trim().toLowerCase() !== search) setSearchCollapses({});
+    if (focusedNotification || repoSearchTerms(value).join(",") !== search) setSearchCollapses({});
   }
 
   function undoBoardSearch() {
@@ -1104,6 +1106,7 @@ function App() {
                     spaceId={activeSpace.id}
                     onError={setNotice}
                     search={focusedNotification ? "" : search}
+                    searchTerms={focusedNotification ? [] : searchTerms}
                     focusedRepoId={focusedNotification?.dismissed ? undefined : focusedRepoId}
                     focusActive={focusedRepoId !== undefined}
                     highlightedElement={highlightedElement}
@@ -1438,12 +1441,12 @@ function App() {
 }
 
 function SortableRepo(props: {
-  repo: Repo; search: string; focusedRepoId?: number; focusActive?: boolean; highlightedElement: { repoId: number; type: string; reference: string } | null; temporaryCollapse?: SearchCollapse; onTemporaryCollapse: (change: CollapseChange) => void;
+  repo: Repo; search: string; searchTerms: string[]; focusedRepoId?: number; focusActive?: boolean; highlightedElement: { repoId: number; type: string; reference: string } | null; temporaryCollapse?: SearchCollapse; onTemporaryCollapse: (change: CollapseChange) => void;
   jira?: JiraSettings; onNode: (id: number, element: HTMLElement | null) => void;
   spaceId: number; onError: (message: string) => void;
   onMute: (muted: boolean) => void; onRemove: () => void; onDeleteBranch: (branch: Branch) => void;
 }) {
-  const { repo, search, focusedRepoId, highlightedElement, temporaryCollapse, jira, spaceId } = props;
+  const { repo, search, searchTerms, focusedRepoId, highlightedElement, temporaryCollapse, jira, spaceId } = props;
   const detailsId = `repo-details-${repo.id}`;
   const queryClient = useQueryClient();
   const collapseKey = ["repo-collapse", spaceId, repo.id];
@@ -1472,11 +1475,11 @@ function SortableRepo(props: {
   }, [setNodeRef, repo.id, props.onNode]);
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 };
   const snapshot = repo.snapshot;
-  const repoMatches = Boolean(search) && `${repo.owner}/${repo.name}`.toLowerCase().includes(search);
-  const pulls = (snapshot?.pullRequests ?? []).filter((pull) => !search || repoMatches || matchesSearch(pull, search));
+  const repoMatches = Boolean(search) && matchesRepoSearch(`${repo.owner}/${repo.name}`, searchTerms);
+  const pulls = (snapshot?.pullRequests ?? []).filter((pull) => !search || repoMatches || matchesSearch(pull, searchTerms));
   const hasPendingReview = pulls.some((pull) => !["APPROVED", "CHANGES_REQUESTED"].includes(pull.reviewDecision));
   const pullCount = snapshot && pulls.length !== snapshot.pullRequests.length ? `${pulls.length}/${snapshot.pullRequests.length}` : pulls.length;
-  const branchMatches = (branch: Branch) => !search || repoMatches || branch.name.toLowerCase().includes(search) || (branch.lastCommitAuthor ?? "").toLowerCase().includes(search);
+  const branchMatches = (branch: Branch) => !search || repoMatches || matchesRepoSearch(branch.name, searchTerms) || matchesRepoSearch(branch.lastCommitAuthor ?? "", searchTerms);
   const workingBranches = snapshot?.branches.filter((branch) => !branch.staleReason && !branch.cicd && !branch.protected && branch.name !== snapshot.defaultBranch && branchMatches(branch)) ?? [];
   const staleBranches = snapshot?.branches.filter((branch) => branch.staleReason && branchMatches(branch)) ?? [];
   const protectedBranches = snapshot?.branches.filter((branch) => (branch.cicd || branch.protected) && branchMatches(branch)) ?? [];

@@ -1,11 +1,15 @@
 const { execFileSync } = require("node:child_process");
 const { existsSync } = require("node:fs");
-const { copyFile, cp, mkdir, mkdtemp, rm } = require("node:fs/promises");
+const { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } = require("node:fs/promises");
 const { tmpdir } = require("node:os");
 const { dirname, join, resolve } = require("node:path");
 const { build, Platform, Arch } = require("electron-builder");
 
 const root = resolve(__dirname, "..");
+
+function nsisChangelog(text) {
+  return Buffer.from(`\uFEFF${text}`, "utf16le");
+}
 
 function buildOptions(platform, arch, backend, nodeLicense) {
   const platforms = {
@@ -33,6 +37,7 @@ function buildOptions(platform, arch, backend, nodeLicense) {
         { from: join(root, "apps", "web", "dist"), to: "web" },
         { from: process.execPath, to: nodeName },
         { from: nodeLicense, to: "node-LICENSE" },
+        { from: join(root, "CHANGELOG.md"), to: "CHANGELOG.md" },
       ],
       npmRebuild: false,
       publish: null,
@@ -71,7 +76,11 @@ async function main() {
   if (!npm || !existsSync(npm)) throw new Error("Ejecuta la generación del instalador mediante npm.");
   if (!nodeLicense) throw new Error("No se encontró la licencia de Node.js. Indica su ruta en NODE_LICENSE.");
   const staging = await mkdtemp(join(tmpdir(), "repo-board-package-"));
+  const previousChangelog = process.env.REPO_BOARD_NSIS_CHANGELOG;
   try {
+    const changelog = join(staging, "CHANGELOG.txt");
+    await writeFile(changelog, nsisChangelog(await readFile(join(root, "CHANGELOG.md"), "utf8")));
+    process.env.REPO_BOARD_NSIS_CHANGELOG = changelog;
     const backend = join(staging, "backend");
     for (const parts of [["apps", "api"], ["apps", "web"], ["electron"]]) await mkdir(join(backend, ...parts), { recursive: true });
     for (const parts of [["package.json"], ["package-lock.json"], ["apps", "api", "package.json"], ["apps", "web", "package.json"], ["electron", "package.json"], ["electron", "api.cjs"]]) {
@@ -83,6 +92,8 @@ async function main() {
     });
     await build(buildOptions(target, process.arch, backend, nodeLicense));
   } finally {
+    if (previousChangelog === undefined) delete process.env.REPO_BOARD_NSIS_CHANGELOG;
+    else process.env.REPO_BOARD_NSIS_CHANGELOG = previousChangelog;
     await rm(staging, { recursive: true, force: true });
   }
 }
@@ -91,4 +102,4 @@ if (require.main === module) {
   main().catch((error) => { console.error(error); process.exitCode = 1; });
 }
 
-module.exports = { buildOptions };
+module.exports = { buildOptions, nsisChangelog };

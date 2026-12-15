@@ -77,6 +77,7 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health
 - Repositorios añadidos manualmente o desde una ventana con cuadrícula de los repositorios accesibles con el token.
 - Tarjetas de PR de solo lectura con enlace a GitHub, checks y decisiones de revisión; ramas activas y borrado confirmado de ramas obsoletas.
 - Búsqueda temporal, plegado persistente, reordenación, silenciamiento por repo, notificaciones del navegador, sonido, modo no molestar y actualizaciones por SSE.
+- En el tablero de repositorios, la búsqueda admite términos separados por comas: muestra las coincidencias de cualquiera de ellos e ignora los espacios alrededor.
 - Cabecera y pie visibles al desplazarse por el tablero, con un botón en la cabecera para volver al principio.
 - Tema claro u oscuro, tamaño de letra e idioma en Personalización, guardados en el navegador; el panel también muestra la versión de la aplicación. El catalán es el predeterminado; también se ofrecen español, inglés, francés, portugués, italiano, alemán, gallego y euskera. Los datos y documentos del usuario no se traducen.
 - Enlaces a Jira: en Ajustes → Enlaces a Jira, indica la URL y uno o varios patrones para todos los repositorios del espacio. Sin ambos datos no se muestran enlaces; con el patrón `PROJ`, un ticket `PROJ-15` enlaza a `<URL>/browse/PROJ-15`.

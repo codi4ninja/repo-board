@@ -12,6 +12,8 @@ El cierre de la ventana la deja en segundo plano. Desde el icono de la bandeja s
 
 Ejecuta el instalador `Repo Board Setup <versión>.exe` en Windows x64 y sigue el asistente. La instalación es por usuario y no requiere administrador. Antes de actualizar o desinstalar, sal desde el menú de la bandeja.
 
+El asistente muestra el historial de cambios, que también se incluye como `resources\CHANGELOG.md` en la carpeta de instalación.
+
 El idioma seleccionado en el instalador se aplica a la interfaz del primer perfil que se inicie después de cada instalación, incluso si ya había otro idioma guardado. Después se puede cambiar en Personalización; los demás perfiles conservan su propio idioma. Los diálogos y menús nativos de escritorio todavía se muestran en español.
 
 Los datos se guardan en `%APPDATA%\Repo Board\data`. Si ya existe la carpeta de datos de una ejecución anterior de Electron, se utiliza sin sobrescribirla. En una instalación nueva se puede seleccionar una carpeta de datos existente o empezar sin datos. La importación copia SQLite, sus archivos de recuperación presentes y la clave de cifrado; no modifica el origen. Si falta la clave, la importación falla.

@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const { readFileSync } = require("node:fs");
 const { join, resolve } = require("node:path");
 const { test } = require("node:test");
-const { buildOptions } = require("../build.cjs");
+const { buildOptions, nsisChangelog } = require("../build.cjs");
 
 const root = resolve(__dirname, "..", "..");
 
@@ -26,6 +26,18 @@ test("se rechazan plataformas y arquitecturas no admitidas", () => {
   assert.throws(() => buildOptions("win32", "arm64", "backend", "license"), /no compatible/);
   assert.doesNotThrow(() => buildOptions("darwin", "arm64", "backend", "license"));
   assert.doesNotThrow(() => buildOptions("linux", "arm64", "backend", "license"));
+});
+
+test("el historial de cambios se incluye en el paquete", () => {
+  const { config } = buildOptions("win32", "x64", "backend", "license");
+  assert.ok(config.extraResources.some((resource) =>
+    resource.from === join(root, "CHANGELOG.md") && resource.to === "CHANGELOG.md"));
+  const script = readFileSync(config.nsis.include, "utf8");
+  assert.match(script, /!insertmacro MUI_PAGE_LICENSE "\$%REPO_BOARD_NSIS_CHANGELOG%"/);
+  const text = "Búsqueda y aplicación";
+  const encoded = nsisChangelog(text);
+  assert.deepEqual([...encoded.subarray(0, 2)], [0xff, 0xfe]);
+  assert.equal(encoded.subarray(2).toString("utf16le"), text);
 });
 
 test("el instalador permite elegir los idiomas de la interfaz", () => {
