@@ -30,7 +30,7 @@ type Pull = {
 type Branch = {
   name: string; lastCommitAt: string | null; lastCommitAuthor?: string | null; protected: boolean; cicd?: boolean;
   staleReason: string | null; staleKind?: "merged" | "closed" | "inactive" | null;
-  associatedPullRequests?: Array<{ state: string; isDraft: boolean }>;
+  associatedPullRequests?: Array<{ number: number; state: string; isDraft: boolean }>;
 };
 type Snapshot = { owner: string; name: string; url: string; defaultBranch: string; pullRequests: Pull[]; branches: Branch[] };
 type RepoSectionId = "pulls" | "working" | "stale" | "protected";
@@ -1646,7 +1646,10 @@ function RepoSection({ id, title, icon, count, warning, className = "", collapse
 
 function WorkingBranchCard({ branch, repoUrl, jira, highlighted = false }: { branch: Branch; repoUrl: string; jira?: JiraSettings; highlighted?: boolean }) {
   const ref = branch.name.split("/").map(encodeURIComponent).join("/");
-  const hasOpenPull = branch.associatedPullRequests?.some((pull) => pull.state === "OPEN" && pull.isDraft === false);
+  const latestPull = branch.associatedPullRequests?.reduce<NonNullable<Branch["associatedPullRequests"]>[number] | undefined>(
+    (latest, pull) => !latest || pull.number > latest.number ? pull : latest, undefined,
+  );
+  const hasOpenPull = latestPull?.state === "OPEN" && latestPull.isDraft === false;
   return <div className={`repo-item-card working-branch${highlighted ? " highlighted-item" : ""}`}>
     <div className="repo-item-title-row">
       <a className="repo-item-title working-branch-link" href={`${repoUrl}/tree/${ref}`} target="_blank" rel="noreferrer" data-tooltip={tf("Abrir la rama {branch} en GitHub", { branch: branch.name })}><span>{branch.name}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>

@@ -98,7 +98,7 @@ function collectEvents(spaceId: number, repoId: number, previous: RepositorySnap
       emitEvent(
         spaceId,
         repoId,
-        closedPull?.mergedAt || branch?.associatedPullRequests.some((item) => item.state === "MERGED") ? "pr_merged" : "pr_closed",
+        closedPull?.mergedAt || branch?.associatedPullRequests.some((item) => item.number === pull.number && item.state === "MERGED") ? "pr_merged" : "pr_closed",
         String(pull.number),
         { title: pull.title, url: pull.url, author: pull.author?.login },
       );

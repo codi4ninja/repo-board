@@ -62,7 +62,7 @@ const repositoryQuery = `query RepoBoardRepository($owner: String!, $name: Strin
     refs(refPrefix: "refs/heads/", first: 100, orderBy: {field: ALPHABETICAL, direction: ASC}) {
       nodes {
         name target { ... on Commit { committedDate author { name user { login } } } }
-        associatedPullRequests(first: 10, states: [OPEN, CLOSED, MERGED]) {
+        associatedPullRequests(first: 10, states: [OPEN, CLOSED, MERGED], orderBy: {field: CREATED_AT, direction: DESC}) {
           nodes { number title url state isDraft mergedAt headRefName author { login avatarUrl } }
         }
       }
@@ -192,13 +192,16 @@ export async function fetchRepository(owner: string, name: string, staleDays: nu
     const author = ref.target?.author;
     const lastCommitAuthor = author?.user?.login || author?.name || null;
     const associatedPullRequests = ref.associatedPullRequests.nodes;
+    const latestPull = associatedPullRequests.reduce<Branch["associatedPullRequests"][number] | undefined>(
+      (latest, pull) => !latest || pull.number > latest.number ? pull : latest, undefined,
+    );
     const protectedBranch = protectionRules.some(({ pattern }) => matchesBranch(pattern, ref.name));
     const cicd = isCicdBranch(ref.name, defaultBranch, cicdPatterns);
     let staleReason: string | null = null;
     let staleKind: Branch["staleKind"] = null;
     if (!cicd && !protectedBranch) {
-      if (associatedPullRequests.some((pull) => pull.state === "MERGED" || pull.mergedAt)) { staleReason = "PR mergeado"; staleKind = "merged"; }
-      else if (associatedPullRequests.some((pull) => pull.state === "CLOSED")) { staleReason = "PR cerrado"; staleKind = "closed"; }
+      if (latestPull?.state === "MERGED" || latestPull?.mergedAt) { staleReason = "PR mergeado"; staleKind = "merged"; }
+      else if (latestPull?.state === "CLOSED") { staleReason = "PR cerrado"; staleKind = "closed"; }
       else if (lastCommitAt && new Date(lastCommitAt).getTime() < cutoff && associatedPullRequests.length === 0) { staleReason = `Sin PR durante ${staleDays} días`; staleKind = "inactive"; }
       else if (lastCommitAt && new Date(lastCommitAt).getTime() < cutoff) { staleReason = `Sin commits durante ${staleDays} días`; staleKind = "inactive"; }
     }

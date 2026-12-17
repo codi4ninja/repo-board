@@ -68,7 +68,7 @@ Cada columna muestra, de arriba abajo:
 
 1. Cabecera: nombre del repo enlazado a GitHub, contador de avisos sin leer debajo del nombre (solo si hay avisos), indicador de silenciado y un botón para plegar o desplegar sus detalles. A continuación de los avisos se muestran los contadores de PRs, ramas en curso, obsoletas y protegidas, con los mismos valores que en las secciones. Cada repo empieza desplegado y se puede plegar de forma independiente sin ocultar la cabecera ni sus contadores. Su estado se guarda en SQLite por espacio y se recupera al recargar.
 2. **PRs abiertos**: todos los del repo, con los drafts marcados como tales. Cada tarjeta incluye autor, antigüedad, estado de revisiones (aprobado, cambios pedidos, pendiente) y estado de CI.
-3. **Ramas en curso.** Comparten el estilo de tarjeta y enlace de los PRs. El nombre enlaza a la rama en GitHub. Debajo se muestran el autor y la antigüedad del último commit, con la fecha exacta al pasar el puntero. Si la rama tiene al menos un PR abierto que no está en borrador, la etiqueta «PR abierto» aparece en una tercera línea, con el mismo estilo que los estados de los PRs.
+3. **Ramas en curso.** Comparten el estilo de tarjeta y enlace de los PRs. El nombre enlaza a la rama en GitHub. Debajo se muestran el autor y la antigüedad del último commit, con la fecha exacta al pasar el puntero. Si el PR más reciente de la rama está abierto y no está en borrador, la etiqueta «PR abierto» aparece en una tercera línea, con el mismo estilo que los estados de los PRs.
 4. **Ramas obsoletas**, con etiqueta del motivo y color según el motivo (ver 3.4).
 5. **Ramas protegidas**, siempre al final (ver 3.4).
 
@@ -88,8 +88,8 @@ Las ramas protegidas se muestran en su **propia categoría («Protegidas») al f
 
 **Ramas obsoletas.** Una rama no protegida es obsoleta si cumple **cualquiera** de estos criterios, evaluados en este orden:
 
-1. Tiene un PR **mergeado** asociado y la rama sigue sin borrar. Motivo: «PR mergeado» (fondo **magenta**).
-2. Tiene un PR **cerrado** (sin mergear) asociado. Motivo: «PR cerrado» (fondo **rojo**).
+1. Su PR asociado más reciente está **mergeado** y la rama sigue sin borrar. Motivo: «PR mergeado» (fondo **magenta**).
+2. Su PR asociado más reciente está **cerrado** (sin mergear). Motivo: «PR cerrado» (fondo **rojo**).
 3. No tiene PR asociado y su último commit es anterior a X días. Motivo: «Sin PR durante X días» (fondo **ámbar**).
 4. Tiene PR asociado (abierto) pero su último commit es anterior a X días. Motivo: «Sin commits durante X días» (fondo **ámbar**).
 
