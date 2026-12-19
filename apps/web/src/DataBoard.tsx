@@ -1,7 +1,5 @@
 import { getLanguage, t, tf } from "./i18n";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { closestCenter, DndContext, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -11,13 +9,15 @@ import {
   FileCode, FileJson, FileSpreadsheet, Globe, GripVertical, Info, LoaderCircle, Maximize2, Minimize2, Pencil, Plus, RefreshCw, Rss, Search, Trash2, X,
 } from "lucide-react";
 import { api } from "./api";
+import type { Account } from "./Accounts";
+import { DocDialog, MarkdownContent } from "./DocDialog";
 
 type SourceFormat = "csv" | "json" | "xml" | "rss" | "md" | "link";
 type Cell = string | number | boolean | null;
 type GridSort = { column: string; dir: "asc" | "desc" };
 type GridConfig = { sort: GridSort | null; hidden: string[]; order?: string[] };
 type DataSource = {
-  id: number; spaceId: number; name: string; kind: "github" | "web" | "local" | "link"; owner: string; repo: string; path: string; ref: string | null;
+  id: number; spaceId: number; name: string; kind: "github" | "bitbucket" | "web" | "local" | "link"; owner: string; repo: string; path: string; ref: string | null;
   format: SourceFormat; position: number; autoRefresh: boolean; refreshMinutes: number | null; gridConfig: GridConfig;
 };
 type DataRefresh = { enabled: boolean; minutes: number };
@@ -142,6 +142,7 @@ function sourceUrl(source: DataSource): string | null {
   if (source.kind === "local") return null;
   const path = source.path.split("/").map(encodeURIComponent).join("/");
   const ref = (source.ref ?? "HEAD").split("/").map(encodeURIComponent).join("/");
+  if (source.kind === "bitbucket") return `https://bitbucket.org/${source.owner}/${source.repo}/src/${encodeURIComponent(source.ref ?? "HEAD")}/${path}`;
   return `https://github.com/${source.owner}/${source.repo}/blob/${ref}/${path}`;
 }
 
@@ -152,7 +153,7 @@ function sourceOrigin(source: DataSource): string {
 }
 
 function sourceLocation(source: DataSource): string {
-  if (source.kind !== "github") return source.path;
+  if (source.kind !== "github" && source.kind !== "bitbucket") return source.path;
   return `${source.owner}/${source.repo}/${source.path}${source.ref ? ` @ ${source.ref}` : ""}`;
 }
 
@@ -557,13 +558,15 @@ function AddSourceDialog({ spaceId, sources, selectedId, onClose, onAdded }: {
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [type, setType] = useState<"file" | "link">("file");
+  const [accountId, setAccountId] = useState("");
+  const accountsQuery = useQuery({ queryKey: ["accounts"], queryFn: () => api<Account[]>("/api/accounts") });
   const [error, setError] = useState("");
   const [placeFirst, setPlaceFirst] = useState(false);
   const [position, setPosition] = useState<string>(() => selectedId !== null && sources.some((source) => source.id === selectedId) ? String(selectedId) : "start");
   const create = useMutation({
     mutationFn: () => api<DataSource>(`/api/spaces/${spaceId}/data-sources`, {
       method: "POST",
-      body: JSON.stringify({ name, address, type, ...(placeFirst ? { insertBefore: position === "start" ? "start" : Number(position) } : {}) }),
+      body: JSON.stringify({ name, address, type, ...(accountId ? { accountId: Number(accountId) } : {}), ...(placeFirst ? { insertBefore: position === "start" ? "start" : Number(position) } : {}) }),
     }),
     onSuccess: onAdded,
     onError: (failure) => setError(failure.message),
@@ -590,6 +593,13 @@ function AddSourceDialog({ spaceId, sources, selectedId, onClose, onAdded }: {
           </select>
         </div>
         <div className="form-field">
+          <label htmlFor="source-account">{t("Cuenta")}</label>
+          <select id="source-account" value={accountId} disabled={create.isPending} onChange={(event) => setAccountId(event.target.value)}>
+            <option value="">{t("Automática")}</option>
+            {(accountsQuery.data ?? []).filter((account) => account.connected).map((account) => <option key={account.id} value={String(account.id)}>{account.provider === "github" ? "GitHub" : "Bitbucket"} · {account.label}</option>)}
+          </select>
+        </div>
+        <div className="form-field">
           <label htmlFor="source-name">{t("Nombre")}</label>
           <input id="source-name" className="space-name-input" autoFocus autoComplete="off" maxLength={100} required
             placeholder={t("Ventas 2025")} readOnly={create.isPending} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} />
@@ -602,6 +612,7 @@ function AddSourceDialog({ spaceId, sources, selectedId, onClose, onAdded }: {
           {type === "link" ? <small>{t("Indica la URL HTTP o HTTPS de un archivo .md, incluida una URL de GitHub. Se mostrará en el lector del panel.")}</small> : <small>
             {t("Admite una URL de GitHub o")} <code>owner/repo/ruta/archivo.csv</code> {t("(con")} <code>@rama</code> {t("para otra rama), cualquier URL web (")}<code>https://…</code>{t(") o un archivo de este equipo (")}<code>C:\datos\ventas.csv</code> {t("o")} <code>./docs/ventas.csv</code>{t(", relativo a la raíz del proyecto). Formatos: CSV, JSON, XML y RSS.")}
           </small>}
+          <small>Bitbucket: <code>{`https://bitbucket.org/workspace/repo/src/main/datos.${type === "link" ? "md" : "csv"}`}</code></small>
         </div>
         {sources.length > 0 && <div className="form-field source-position">
           <label className="source-position-check">
@@ -623,35 +634,6 @@ function AddSourceDialog({ spaceId, sources, selectedId, onClose, onAdded }: {
         </button>
       </div>
     </form>
-  </dialog>;
-}
-
-// El Markdown no admite HTML crudo (react-markdown lo escapa); las imágenes se sustituyen por su texto alternativo para no lanzar peticiones externas.
-function MarkdownContent({ markdown }: { markdown: string }) {
-  return <ReactMarkdown remarkPlugins={[remarkGfm]} components={{
-    a: ({ href, children }) => /^https?:\/\//i.test(href ?? "") ? <a href={href} target="_blank" rel="noreferrer">{children}</a> : <span>{children}</span>,
-    img: ({ alt }) => <span className="doc-image-alt">{alt}</span>,
-  }}>{markdown}</ReactMarkdown>;
-}
-
-function DocDialog({ title, markdown, onClose }: { title: string; markdown: string; onClose: () => void }) {
-  return <dialog className="space-picker doc-dialog" aria-labelledby="doc-dialog-title"
-    ref={(element) => { if (element && !element.open) element.showModal(); }}
-    onCancel={(event) => { event.preventDefault(); onClose(); }}
-    onKeyDown={(event) => { if (event.key === "Escape" && !event.nativeEvent.isComposing) { event.preventDefault(); onClose(); } }}
-    onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="space-picker-content">
-      <div className="panel-heading">
-        <span className="eyebrow" id="doc-dialog-title">{t("DOCUMENTACIÓN -")} {title}</span>
-        <button type="button" className="icon-button" aria-label={t("Cerrar")} autoFocus onClick={onClose}><X size={18} /></button>
-      </div>
-      <div className="doc-content">
-        <MarkdownContent markdown={markdown} />
-      </div>
-      <div className="modal-actions">
-        <button type="button" className="button soft" onClick={onClose}>{t("Cerrar")}</button>
-      </div>
-    </div>
   </dialog>;
 }
 
@@ -846,7 +828,7 @@ function DataGrid({ spaceId, source, notify, maximized, onToggleMaximized }: { s
         <div>
           <h2>{source.name}</h2>
           {sourceUrl(source)
-            ? <a href={sourceUrl(source) ?? undefined} target="_blank" rel="noreferrer" data-tooltip={source.kind === "web" ? t("Abrir la dirección web") : t("Abrir el archivo en GitHub")}>
+            ? <a href={sourceUrl(source) ?? undefined} target="_blank" rel="noreferrer" data-tooltip={source.kind === "web" ? t("Abrir la dirección web") : undefined}>
               {sourceLocation(source)} <ExternalLink size={12} aria-hidden="true" />
             </a>
             : <span className="data-location">{sourceLocation(source)}</span>}

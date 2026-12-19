@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Contas",
+    "Cuenta": "Conta",
+    "Proveedor": "Fornecedor",
+    "Conectar": "Conectar",
+    "Nueva cuenta": "Nova conta",
+    "Eliminar cuenta": "Eliminar conta",
+    "Actualizar token": "Atualizar token",
+    "Sin datos": "Sem dados",
+    "Caducidad del token": "Validade do token",
+    "Cargando…": "A carregar…",
+    "¿Cómo obtenerlo?": "Como obter?",
+    "Correo de Atlassian": "Email da Atlassian",
+    "No se encontró la ayuda para {provider} ({language}).": "Não foi encontrada ajuda para {provider} ({language}).",
+    "Automática": "Automática",
+    "¿Eliminar la cuenta «{name}»?": "Eliminar a conta «{name}»?",
+    "Error al actualizar: {error}": "Erro ao atualizar: {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Não foi possível verificar as proteções. Não é possível eliminar ramos.",
+    "en {provider}. Esta acción no se puede deshacer.": "em {provider}. Esta ação não pode ser desfeita.",
     "Insertar tabla": "Inserir tabela",
     "Eliminar tabla": "Eliminar tabela",
     "Menú de columna": "Menu da coluna",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "O repositório {repo} não foi encontrado ou o token não tem acesso."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "O Bitbucket rejeitou a autenticação (401). Verifique o token e o email da Atlassian.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "O Bitbucket negou o acesso ao perfil (403). Verifique a permissão read:user:bitbucket.",
     "Datos de la nota no válidos.": "Dados da nota inválidos.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Só é possível alterar a visibilidade das notas concluídas ou descartadas.",
     "No se encontró la nota.": "A nota não foi encontrada.",

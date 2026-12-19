@@ -37,14 +37,14 @@ const key = getGitHubEncryptionKey();
 
 export type AuthRecord = { accessToken: string; refreshToken: string | null; expiresAt: string | null };
 
-function encrypt(value: string): string {
+export function encrypt(value: string): string {
   const iv = randomBytes(12);
   const cipher = createCipheriv("aes-256-gcm", key, iv);
   const encrypted = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64");
 }
 
-function decrypt(value: string): string {
+export function decrypt(value: string): string {
   const packed = Buffer.from(value, "base64");
   const decipher = createDecipheriv("aes-256-gcm", key, packed.subarray(0, 12));
   decipher.setAuthTag(packed.subarray(12, 28));

@@ -1,4 +1,7 @@
 import { clearToken, getAuth, hasAuth, saveAuth } from "./crypto.js";
+import { MAX_FILE_BYTES } from "./limits.js";
+
+export { MAX_FILE_BYTES } from "./limits.js";
 
 const apiHeaders = {
   Accept: "application/vnd.github+json",
@@ -11,6 +14,8 @@ type GitHubResponse<T> = { data?: T; errors?: Array<{ message: string }> };
 const SESSION_EXPIRED = "El token de GitHub no es válido, ha caducado o se ha revocado. Conecta la cuenta de nuevo.";
 const ENV_TOKEN_INVALID = "El GITHUB_TOKEN del archivo .env no es válido, ha caducado o se ha revocado.";
 
+export type GitHubCredential = { token: string };
+
 // Un GITHUB_TOKEN en el entorno tiene prioridad y nunca se guarda en la base de datos.
 export function tokenSource(): "env" | "stored" | null {
   if (process.env.GITHUB_TOKEN) return "env";
@@ -21,29 +26,45 @@ export function getToken(): string | null {
   return process.env.GITHUB_TOKEN || getAuth()?.accessToken || null;
 }
 
-function rejectToken(): never {
+function rejectToken(credential?: GitHubCredential): never {
+  if (credential) throw new Error(SESSION_EXPIRED);
   if (process.env.GITHUB_TOKEN) throw new Error(ENV_TOKEN_INVALID);
   clearToken();
   throw new Error(SESSION_EXPIRED);
 }
 
-export async function connectWithToken(token: string): Promise<{ login: string }> {
+export async function verifyGitHubToken(token: string): Promise<{ login: string; avatar_url: string }> {
   const response = await fetch("https://api.github.com/user", { headers: { ...apiHeaders, Authorization: `Bearer ${token}` } });
   if (response.status === 401) throw Object.assign(new Error("GitHub no acepta este token: es incorrecto, ha caducado o se ha revocado."), { statusCode: 422 });
   if (!response.ok) throw new Error(`GitHub respondió con HTTP ${response.status}.`);
+  return await response.json() as { login: string; avatar_url: string };
+}
+
+export async function githubAccountDetails(credential: GitHubCredential): Promise<{ login: string; expiresAt: string | null }> {
+  const headers = { ...apiHeaders, Authorization: `Bearer ${credential.token}` };
+  const response = await fetch("https://api.github.com/user", { headers, redirect: "manual", signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) throw new Error(`GitHub respondió con HTTP ${response.status}.`);
   const user = await response.json() as { login: string };
+  const expiration = response.headers.get("GitHub-Authentication-Token-Expiration");
+  const expiryDate = expiration ? new Date(expiration) : null;
+  if (expiryDate && Number.isNaN(expiryDate.getTime())) throw new Error("GitHub devolvió una fecha de caducidad no válida.");
+  return { login: user.login, expiresAt: expiryDate?.toISOString() ?? null };
+}
+
+export async function connectWithToken(token: string): Promise<{ login: string }> {
+  const user = await verifyGitHubToken(token);
   saveAuth({ accessToken: token, refreshToken: null, expiresAt: null });
   return { login: user.login };
 }
 
-export async function githubRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const token = getToken();
+export async function githubRequest<T>(path: string, init: RequestInit = {}, credential?: GitHubCredential): Promise<T> {
+  const token = credential ? credential.token : getToken();
   if (!token) throw new Error("Conecta una cuenta de GitHub para continuar.");
   const response = await fetch(`https://api.github.com${path}`, {
     ...init,
     headers: { ...apiHeaders, Authorization: `Bearer ${token}`, ...init.headers },
   });
-  if (response.status === 401) rejectToken();
+  if (response.status === 401) rejectToken(credential);
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { message?: string };
     if (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0") {
@@ -58,7 +79,7 @@ export async function githubRequest<T>(path: string, init: RequestInit = {}): Pr
 
 const repositoryQuery = `query RepoBoardRepository($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
-    name owner { login } url defaultBranchRef { name }
+    id name owner { login } url defaultBranchRef { name }
     refs(refPrefix: "refs/heads/", first: 100, orderBy: {field: ALPHABETICAL, direction: ASC}) {
       nodes {
         name target { ... on Commit { committedDate author { name user { login } } } }
@@ -120,6 +141,7 @@ export type Branch = {
 };
 
 export type RepositorySnapshot = {
+  remoteId?: string;
   owner: string;
   name: string;
   url: string;
@@ -127,9 +149,11 @@ export type RepositorySnapshot = {
   pullRequests: PullRequest[];
   closedPullRequests: Array<{ number: number; title: string; url: string; headRefName: string; mergedAt: string | null; author?: { login: string } | null }>;
   branches: Branch[];
+  protectionAvailable?: boolean;
 };
 
 type RepositoryData = {
+  id?: string;
   name: string;
   owner: { login: string };
   url: string;
@@ -163,15 +187,15 @@ export function isCicdBranch(name: string, defaultBranch: string, patterns: stri
   return name === defaultBranch || patterns.some((pattern) => matchesBranch(pattern, name));
 }
 
-export async function fetchRepository(owner: string, name: string, staleDays: number, cicdPatterns: string[]): Promise<RepositorySnapshot> {
-  const token = getToken();
+export async function fetchRepository(owner: string, name: string, staleDays: number, cicdPatterns: string[], credential?: GitHubCredential): Promise<RepositorySnapshot> {
+  const token = credential ? credential.token : getToken();
   if (!token) throw new Error("Conecta una cuenta de GitHub para continuar.");
   const response = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { ...apiHeaders, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query: repositoryQuery, variables: { owner, name } }),
   });
-  if (response.status === 401) rejectToken();
+  if (response.status === 401) rejectToken(credential);
   if (!response.ok) {
     if (response.status === 403 && response.headers.get("x-ratelimit-remaining") === "0") {
       const reset = Number(response.headers.get("x-ratelimit-reset") ?? 0) * 1000;
@@ -222,6 +246,7 @@ export async function fetchRepository(owner: string, name: string, staleDays: nu
     ci: pull.statusCheckRollup?.state ?? "PENDING",
   }));
   return {
+    remoteId: repository.id,
     owner: repository.owner.login,
     name: repository.name,
     url: repository.url,
@@ -232,9 +257,11 @@ export async function fetchRepository(owner: string, name: string, staleDays: nu
   };
 }
 
-export async function checkRepository(owner: string, name: string): Promise<void> {
+export async function checkRepository(owner: string, name: string, credential?: GitHubCredential): Promise<string> {
   try {
-    await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`);
+    const repository = await githubRequest<{ node_id: string }>(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}`, {}, credential);
+    if (!repository.node_id) throw new Error("GitHub no devolvió el identificador del repositorio.");
+    return repository.node_id;
   } catch (error) {
     if (error instanceof Error && error.message === "Not Found") {
       throw new Error("no existe o el token no tiene acceso (si es de una organización con SSO, autoriza el token para esa organización)");
@@ -243,8 +270,8 @@ export async function checkRepository(owner: string, name: string): Promise<void
   }
 }
 
-export async function currentUser(): Promise<{ login: string; avatar_url: string }> {
-  return await githubRequest("/user");
+export async function currentUser(credential?: GitHubCredential): Promise<{ login: string; avatar_url: string }> {
+  return await githubRequest("/user", {}, credential);
 }
 
 export type CatalogRepository = {
@@ -258,10 +285,10 @@ type GitHubRepository = {
   owner: { login: string; avatar_url: string };
 };
 
-export async function listUserRepositories(): Promise<CatalogRepository[]> {
+export async function listUserRepositories(credential?: GitHubCredential): Promise<CatalogRepository[]> {
   const result: CatalogRepository[] = [];
   for (let page = 1; page <= 10; page++) {
-    const repos = await githubRequest<GitHubRepository[]>(`/user/repos?per_page=100&page=${page}&sort=pushed&affiliation=owner,collaborator,organization_member`);
+    const repos = await githubRequest<GitHubRepository[]>(`/user/repos?per_page=100&page=${page}&sort=pushed&affiliation=owner,collaborator,organization_member`, {}, credential);
     result.push(...repos.map((repo) => ({
       full_name: repo.full_name, owner: repo.owner.login, avatar_url: repo.owner.avatar_url, private: repo.private,
       html_url: repo.html_url, description: repo.description, language: repo.language, stars: repo.stargazers_count,
@@ -272,18 +299,16 @@ export async function listUserRepositories(): Promise<CatalogRepository[]> {
   return result;
 }
 
-export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-
 // Devuelve el contenido de texto de un archivo del repositorio, o null si no existe en esa ruta/referencia.
-export async function fetchRepositoryFile(owner: string, name: string, path: string, ref: string | null): Promise<string | null> {
-  const token = getToken();
+export async function fetchRepositoryFile(owner: string, name: string, path: string, ref: string | null, credential?: GitHubCredential): Promise<string | null> {
+  const token = credential ? credential.token : getToken();
   if (!token) throw new Error("Conecta una cuenta de GitHub para continuar.");
   const encodedPath = path.split("/").map(encodeURIComponent).join("/");
   const query = ref ? `?ref=${encodeURIComponent(ref)}` : "";
   const response = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/contents/${encodedPath}${query}`, {
     headers: { ...apiHeaders, Accept: "application/vnd.github.raw+json", Authorization: `Bearer ${token}` },
   });
-  if (response.status === 401) rejectToken();
+  if (response.status === 401) rejectToken(credential);
   if (response.status === 404) return null;
   if (!response.ok) {
     const body = await response.json().catch(() => ({})) as { message?: string };
@@ -301,6 +326,6 @@ export async function fetchRepositoryFile(owner: string, name: string, path: str
   return text;
 }
 
-export async function deleteBranch(owner: string, name: string, branch: string): Promise<void> {
-  await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/refs/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" });
+export async function deleteBranch(owner: string, name: string, branch: string, credential?: GitHubCredential): Promise<void> {
+  await githubRequest(`/repos/${encodeURIComponent(owner)}/${encodeURIComponent(name)}/git/refs/heads/${branch.split("/").map(encodeURIComponent).join("/")}`, { method: "DELETE" }, credential);
 }

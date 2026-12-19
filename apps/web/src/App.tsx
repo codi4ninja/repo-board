@@ -6,14 +6,15 @@ import {
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
-  Activity, ArrowLeftRight, ArrowUp, Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronUp, CircleAlert, CircleCheck,
-  Clock3, Database, ExternalLink, GitBranch, GitMerge, GitPullRequest, GripVertical, LoaderCircle, LogOut, Moon,
+  Activity, AlertTriangle, ArrowLeftRight, ArrowUp, Bell, BellOff, Check, CheckCheck, ChevronDown, ChevronUp, CircleAlert, CircleCheck,
+  Clock3, Cog, Database, ExternalLink, GitBranch, GitMerge, GitPullRequest, GripVertical, LoaderCircle, Moon,
   NotebookPen, Pencil, Plus, RefreshCw, Search, Settings2, ShieldCheck, Sun, Trash2, Undo2, Users, X,
 } from "lucide-react";
 import { api } from "./api";
 import { DataBoardPage, DataSettingsDialog } from "./DataBoard";
 import { NotesBoardPage } from "./NotesBoard";
 import { RepoBrowser, type CatalogRepository } from "./RepoBrowser";
+import { AccountBadge, AccountsDialog, RepoAccountOption, type Account } from "./Accounts";
 import { matchesRepoSearch, repoSearchTerms } from "./repo-search";
 import { findJiraTickets, JiraLinks, type JiraSettings } from "./jira";
 import { getLanguage, isLanguage, LANGUAGES, LANGUAGE_STORAGE_KEY, localizeApiError, setLanguage, staleReason, t, tf, type Language, type Message } from "./i18n";
@@ -24,7 +25,7 @@ type Theme = "light" | "dark";
 type Auth = { connected: boolean; source: "env" | "stored" | null; user?: { login: string; avatar_url: string }; error?: string };
 type Pull = {
   number: number; title: string; url: string; createdAt: string; updatedAt: string; isDraft: boolean;
-  headRefName: string; author: { login: string; avatarUrl: string } | null;   reviewDecision: string;
+  headRefName: string; author: { login: string; avatarUrl: string } | null;   reviewDecision: string | null;
     mergeable?: string; mergeStateStatus?: string; ci: string;
 };
 type Branch = {
@@ -32,7 +33,7 @@ type Branch = {
   staleReason: string | null; staleKind?: "merged" | "closed" | "inactive" | null;
   associatedPullRequests?: Array<{ number: number; state: string; isDraft: boolean }>;
 };
-type Snapshot = { owner: string; name: string; url: string; defaultBranch: string; pullRequests: Pull[]; branches: Branch[] };
+type Snapshot = { owner: string; name: string; url: string; defaultBranch: string; pullRequests: Pull[]; branches: Branch[]; protectionAvailable?: boolean };
 type RepoSectionId = "pulls" | "working" | "stale" | "protected";
 type CollapsedSections = Partial<Record<RepoSectionId, boolean>>;
 type CollapseChange = { collapsed: boolean } | { collapsedSections: CollapsedSections };
@@ -41,15 +42,15 @@ type TemporaryCollapses = Partial<Record<number, SearchCollapse>>;
 type NotificationFocus = { spaceId: number; repoId: number; collapses: TemporaryCollapses; dismissed?: boolean };
 type Repo = {
   id: number; owner: string; name: string; position: number; staleDays: number | null;
+  provider: "github" | "bitbucket"; accountId: number; syncError: string | null; syncErrorStatus?: number | null;
   muted: boolean; collapsed: boolean; collapsedSections: CollapsedSections;
   source: string; snapshot: Snapshot | null; unreadEvents: number; fetchedAt: string | null;
 };
 type EventItem = { id: number; spaceId: number; repoId: number; type: string; reference: string; payload: { title?: string; url?: string; reason?: string; author?: string }; createdAt: string; seen: boolean };
 type Settings = { types: Record<string, boolean>; sound: boolean; notificationTone: NotificationTone; globalStaleDays: number; doNotDisturbUntil: string | null; jira: JiraSettings; cicdBranches: string[] };
-type Catalog = { user: { login: string; avatar_url: string }; repositories: CatalogRepository[]; tokensUrl: string };
+type Catalog = { user: { login: string; avatar_url: string }; repositories: CatalogRepository[]; tokensUrl: string; provider: "github" | "bitbucket" };
 type Space = { id: number; name: string; description: string; notes: string; createdAt: string };
 
-const NEW_TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,read:org&description=Repo%20Board";
 const THEME_STORAGE_KEY = "repo-board-theme";
 const fontSizes = [
   { value: 85, label: "Pequeño" },
@@ -121,19 +122,21 @@ function age(value: string): string {
   return tf(months === 1 ? "hace {count} mes" : "hace {count} meses", { count: months });
 }
 
-function reviewText(review: string): string {
+function reviewText(review: string | null): string {
+  if (review === null) return t("Sin datos");
   if (review === "APPROVED") return t("Aprobado");
   if (review === "CHANGES_REQUESTED") return t("Cambios solicitados");
   return t("Pendiente de revisión");
 }
 
-function reviewClass(review: string): string {
+function reviewClass(review: string | null): string {
   if (review === "APPROVED") return "success";
   if (review === "CHANGES_REQUESTED") return "danger";
   return "muted";
 }
 
 function mergeInfo(pull: Pull): { text: string; tone: string } {
+  if (pull.mergeable === "UNAVAILABLE") return { text: t("Sin datos"), tone: "muted" };
   if (pull.mergeable === "CONFLICTING" || pull.mergeStateStatus === "DIRTY") return { text: t("Conflictos"), tone: "danger" };
   if (pull.mergeable !== "MERGEABLE") return { text: t("Comprobando merge"), tone: "muted" };
   if (pull.mergeStateStatus === "BEHIND") return { text: t("Rama desactualizada"), tone: "warning" };
@@ -141,12 +144,14 @@ function mergeInfo(pull: Pull): { text: string; tone: string } {
 }
 
 function ciText(ci: string): string {
+  if (ci === "UNKNOWN") return t("Sin datos");
   if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(ci)) return t("CI correcto");
   if (["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"].includes(ci)) return t("CI fallido");
   return t("CI en curso");
 }
 
 function ciClass(ci: string): string {
+  if (ci === "UNKNOWN") return "muted";
   if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(ci)) return "success";
   if (["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"].includes(ci)) return "danger";
   return "warning";
@@ -303,9 +308,8 @@ function App() {
     setNoticeTone(tone);
   }, []);
   const setNotice = useCallback((message: string) => showNotice(message), [showNotice]);
-  const [connecting, setConnecting] = useState(false);
-  const [tokenInput, setTokenInput] = useState("");
-  const [repoName, setRepoName] = useState("");
+  const [accountsOpen, setAccountsOpen] = useState(false);
+  const [repoAccountId, setRepoAccountId] = useState(0);
   const [repoStaleDays, setRepoStaleDays] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [browserOpen, setBrowserOpen] = useState(false);
@@ -366,6 +370,14 @@ function App() {
   const sensor = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 7 } }));
 
   const authQuery = useQuery({ queryKey: ["auth"], queryFn: () => api<Auth>("/api/auth"),   refetchInterval: 60_000 });
+  const accountsQuery = useQuery({ queryKey: ["accounts"], queryFn: () => api<Account[]>("/api/accounts") });
+  const accounts = accountsQuery.data ?? [];
+  function accountsChanged() {
+    void queryClient.invalidateQueries({ queryKey: ["auth"] });
+    void queryClient.invalidateQueries({ queryKey: ["accounts"] });
+    void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+    void queryClient.invalidateQueries({ queryKey: ["repos"] });
+  }
   const spacesQuery = useQuery({ queryKey: ["spaces"], queryFn: () => api<Space[]>("/api/spaces"), enabled: Boolean(authQuery.data?.connected) });
   const spaces = spacesQuery.data ?? [];
   const activeSpace = spaces.find((space) => space.id === selectedSpaceId) ?? spaces[0] ?? null;
@@ -373,7 +385,7 @@ function App() {
   const repoQuery = useQuery({ queryKey: ["repos", spaceId], queryFn: () => api<Repo[]>(`/api/spaces/${spaceId}/repos`), enabled: Boolean(authQuery.data?.connected && spaceId), refetchInterval: 60_000 });
   const settingsQuery = useQuery({ queryKey: ["settings", spaceId], queryFn: () => api<Settings>(`/api/spaces/${spaceId}/settings`), enabled: Boolean(authQuery.data?.connected && spaceId) });
   const eventsQuery = useQuery({ queryKey: ["events", spaceId], queryFn: () => api<EventItem[]>(`/api/spaces/${spaceId}/events`), enabled: Boolean(authQuery.data?.connected && spaceId), refetchInterval: 60_000 });
-  const catalogQuery = useQuery({ queryKey: ["catalog"], queryFn: () => api<Catalog>("/api/catalog"), enabled: Boolean(authQuery.data?.connected && browserOpen), staleTime: 5 * 60_000 });
+  const catalogQuery = useQuery({ queryKey: ["catalog", repoAccountId], queryFn: () => api<Catalog>(`/api/catalog?accountId=${repoAccountId}`), enabled: Boolean(authQuery.data?.connected && browserOpen), staleTime: 5 * 60_000 });
 
   const repos = repoQuery.data ?? [];
   const settings: Settings = settingsQuery.data ?? { types: {}, sound: true, notificationTone: notificationTones[0].id, globalStaleDays: 30, doNotDisturbUntil: null, jira: { baseUrl: "", patterns: [] }, cicdBranches: [] };
@@ -768,23 +780,9 @@ function App() {
     saveSpace.mutate({ id: editingSpace.id, changes });
   }
 
-  async function connectWithToken(event: React.FormEvent) {
-    event.preventDefault();
-    setConnecting(true);
-    try {
-      await api("/api/auth/token", { method: "POST", body: JSON.stringify({ token: tokenInput.trim() }) });
-      setTokenInput("");
-      await queryClient.invalidateQueries({ queryKey: ["auth"] });
-      setNotice(t("Cuenta de GitHub conectada."));
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : t("No se pudo conectar con el token."));
-    } finally {
-      setConnecting(false);
-    }
-  }
-
   function openAddDialog() {
-    setRepoName(""); setRepoStaleDays(""); setAddError(""); setBrowserOpen(false);
+    setRepoStaleDays(""); setAddError(""); setBrowserOpen(false);
+    setRepoAccountId(accounts.find((account) => account.connected)?.id ?? 0);
     setAddOpen(true);
   }
 
@@ -810,7 +808,7 @@ function App() {
     for (const fullName of fullNames) {
       const [owner, name] = fullName.split("/");
       try {
-        await api(`/api/spaces/${spaceId}/repos`, { method: "POST", body: JSON.stringify({ owner, name, staleDays }) });
+        await api(`/api/spaces/${spaceId}/repos`, { method: "POST", body: JSON.stringify({ owner, name, staleDays, accountId: repoAccountId }) });
         addedCount++;
       } catch (error) {
         failures.push(`${fullName}: ${error instanceof Error ? error.message : t("error desconocido")}`);
@@ -826,15 +824,6 @@ function App() {
     }
     setAddOpen(false);
     setNotice(addedCount === 1 ? tf("Se ha añadido {name}.", { name: fullNames[0] }) : tf("Se han añadido {count} repositorios.", { count: addedCount }));
-  }
-
-  async function addRepository(event?: React.FormEvent) {
-    event?.preventDefault();
-    const [owner, repo, ...rest] = repoName.trim().split("/");
-    if (!owner || !repo || rest.length) { setAddError(t("Escribe el repositorio con formato owner/repo o elígelo desde GitHub.")); return; }
-    const staleDays = parseStaleDays();
-    if (staleDays === undefined) return;
-    await submitRepositories([`${owner}/${repo}`], staleDays);
   }
 
   async function addFromBrowser(fullNames: string[]) {
@@ -897,31 +886,26 @@ function App() {
           <h1>Repo Board</h1>
           <p>{t("Ramas, revisiones y CI de todos tus repositorios en un único tablero local.")}</p>
           {authQuery.data?.error && <div className="callout error"><CircleAlert size={18} /><span>{localizeApiError(authQuery.data.error)}</span></div>}
-          {authQuery.data?.source === "env" ? (
+          {authQuery.data?.source === "env" && (
             <div className="callout"><CircleAlert size={18} /><span>{t("La conexión se define con")} <code>GITHUB_TOKEN</code> {t("en el archivo")} <code>.env</code>{t(". Corrige el token y reinicia la aplicación.")}</span></div>
-          ) : (
-            <form className="token-form" onSubmit={(event) => void connectWithToken(event)}>
-              <label htmlFor="token-input">{t("Token personal de acceso")}</label>
-              <input id="token-input" type="password" autoFocus autoComplete="off" spellCheck={false} placeholder="ghp_… o github_pat_…" value={tokenInput} onChange={(event) => setTokenInput(event.target.value)} />
-              <button className="button primary connect-button" type="submit" disabled={!tokenInput.trim() || connecting}>
-                {connecting ? <LoaderCircle className="spin" size={17} /> : <GitBranch size={17} />} {t("Conectar con GitHub")}
-              </button>
-              <small>
-                <a href={NEW_TOKEN_URL} target="_blank" rel="noreferrer">{t("Crear un token")} <ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a> {t("con los permisos")} <code>repo</code> {t("y")} <code>read:org</code>{t(". Si tu organización usa SSO, autoriza el token para ella en")} <em>Configure SSO</em>.
-              </small>
-            </form>
           )}
+          <button type="button" className="button primary connect-button" onClick={() => setAccountsOpen(true)}>
+            <Plus size={17} aria-hidden="true" /> {t("Conectar")}
+          </button>
           <div className="connect-foot"><ShieldCheck size={15} /> {t("El token se cifra en la API local y no vuelve al navegador.")}</div>
         </div>
         <footer>{t("Privado por diseño · Solo accesible desde este equipo")}</footer>
         {notice && <Toast message={notice} tone={noticeTone} onClose={() => setNotice("")} />}
+        {accountsOpen && <AccountsDialog accounts={accounts} initialProvider="github"
+          onClose={() => setAccountsOpen(false)} onChanged={accountsChanged} />}
       </main>
     );
   }
   if (spacesQuery.isLoading) return <div className="loading-screen"><LoaderCircle className="spin" /> {t("Cargando espacios…")}</div>;
   if (spacesQuery.isError) return <div className="loading-screen"><CircleAlert size={18} /> {t("No se pudieron cargar los espacios:")} {spacesQuery.error.message}</div>;
 
-  const addedRepos = new Set(repos.map((repo) => `${repo.owner}/${repo.name}`.toLowerCase()));
+  const selectedProvider = accounts.find((account) => account.id === repoAccountId)?.provider ?? "github";
+  const addedRepos = new Set(repos.filter((repo) => repo.provider === selectedProvider).map((repo) => `${repo.owner}/${repo.name}`.toLowerCase()));
   const spaceSearchTerm = normalizeSpaceSearch(spaceSearch.trim());
   const matchingSpaces = spaces.filter(({ name, description }) =>
     normalizeSpaceSearch(name).includes(spaceSearchTerm) || normalizeSpaceSearch(description).includes(spaceSearchTerm),
@@ -1009,17 +993,13 @@ function App() {
             </button>
           </>}
           <div className="profile" ref={profileRoot}>
-            <button type="button" ref={profileButton} className="profile-trigger" aria-expanded={profileOpen}
+            <button type="button" ref={profileButton} className={`icon-button ${profileOpen ? "active" : ""}`}
+              aria-label={t("Preferencias de apariencia")} aria-expanded={profileOpen}
               aria-haspopup="dialog" aria-controls="profile-settings" data-tooltip={t("Preferencias de apariencia")}
               onClick={() => { setEventPanel(false); setProfileOpen(!profileOpen); }}>
-              {authQuery.data.user?.avatar_url && <img src={authQuery.data.user.avatar_url} alt="" />}
-              <span>{authQuery.data.user?.login || "Usuario"}</span>
-              <ChevronDown size={14} aria-hidden="true" />
+              <Cog size={22} aria-hidden="true" />
             </button>
-            {authQuery.data.source !== "env" && <button className="icon-button tiny" aria-label={t("Desconectar de GitHub")} onClick={() => actionMutation.mutate(
-              { path: "/api/auth/logout", method: "POST" },
-              { onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["auth"] }); } },
-            )}><LogOut size={15} /></button>}
+            <button type="button" className="icon-button tiny" aria-label={t("Cuentas")} data-tooltip={t("Cuentas")} onClick={() => setAccountsOpen(true)}><Users size={15} /></button>
             {profileOpen && <aside id="profile-settings" className="profile-settings" role="dialog" aria-labelledby="profile-settings-title">
               <div className="panel-heading">
                 <span id="profile-settings-title" className="eyebrow">{t("PERSONALIZACIÓN")}</span>
@@ -1094,7 +1074,7 @@ function App() {
           {quiet && <div className="dnd-banner"><BellOff size={16} /> {t("No molestar está activado hasta")} {new Date(settings.doNotDisturbUntil!).toLocaleString(language)} <button onClick={() => snooze(null)}>{t("Reanudar avisos")}</button></div>}
 
           {repoQuery.isLoading ? <div className="empty-board"><LoaderCircle className="spin" /> {t("Cargando repositorios…")}</div> : repos.length === 0 ? (
-            <div className="empty-board"><div className="empty-icon"><GitBranch size={24} /></div><h2>{t("Este espacio está listo")}</h2><p>{t("Añade un repositorio de GitHub para empezar a ver PRs, CI y ramas.")}</p><button className="button primary" onClick={openAddDialog}><Plus size={16} /> {t("Añadir primer repositorio")}</button></div>
+            <div className="empty-board"><div className="empty-icon"><GitBranch size={24} /></div><h2>{t("Este espacio está listo")}</h2><p>{t("Ramas, revisiones y CI de todos tus repositorios en un único tablero local.")}</p><button className="button primary" onClick={openAddDialog}><Plus size={16} /> {t("Añadir primer repositorio")}</button></div>
           ) : (
             <DndContext sensors={sensor} collisionDetection={closestCenter} onDragEnd={(event) => void reorder(event)}>
             <SortableContext items={repos.map((repo) => String(repo.id))} strategy={verticalListSortingStrategy}>
@@ -1103,6 +1083,8 @@ function App() {
                   <SortableRepo
                     key={repo.id}
                     repo={repo}
+                    showAccountBadge={accounts.length > 1}
+                    account={accounts.find((account) => account.id === repo.accountId)}
                     spaceId={activeSpace.id}
                     onError={setNotice}
                     search={focusedNotification ? "" : search}
@@ -1182,7 +1164,7 @@ function App() {
           </div>
           <div className="settings-content">
             <p className="branch-delete-text">
-              {t("Vas a borrar la rama")} <strong>{branchDelete.branch.name}</strong> {t("de")} <strong>{branchDelete.repo.owner}/{branchDelete.repo.name}</strong> {t("en GitHub. Esta acción no se puede deshacer.")}
+              {t("Vas a borrar la rama")} <strong>{branchDelete.branch.name}</strong> {t("de")} <strong>{branchDelete.repo.owner}/{branchDelete.repo.name}</strong> {tf("en {provider}. Esta acción no se puede deshacer.", { provider: branchDelete.repo.provider === "github" ? "GitHub" : "Bitbucket" })}
             </p>
             <div className="form-field">
               <label htmlFor="branch-delete-name">{t("Escribe el nombre de la rama para confirmar")}</label>
@@ -1387,6 +1369,9 @@ function App() {
             <div className="setting-block"><div className="repo-picker-heading"><span><strong>{t("Repositorios")}</strong><small>{t("Configura el umbral, silencia o quita repositorios del tablero.")}</small></span><button className="button soft" onClick={() => { setSettingsOpen(false); openAddDialog(); }}><Plus size={15} /> {t("Añadir repositorio")}</button></div>
               <div className="managed-repos">{repos.map((repo) => <div className="managed-repo" key={repo.id}>
                 <span>{repo.owner}/{repo.name}</span>
+                <select aria-label={t("Cuenta")} value={repo.accountId} onChange={(event) => actionMutation.mutate({ path: `/api/spaces/${activeSpace?.id}/repos/${repo.id}`, method: "PATCH", body: { accountId: Number(event.target.value) } })}>
+                  {accounts.filter((account) => account.provider === repo.provider && (account.connected || account.id === repo.accountId)).map((account) => <option key={account.id} value={account.id}>{account.label}</option>)}
+                </select>
                 <input aria-label={tf("Días de obsolescencia de {name}", { name: repo.name })} type="number" min="1" max="3650" placeholder={`${settings.globalStaleDays} d`} value={repo.staleDays ?? ""} onChange={(event) => actionMutation.mutate({ path: `/api/spaces/${activeSpace?.id}/repos/${repo.id}`, method: "PATCH", body: { staleDays: event.target.value ? Number(event.target.value) : null } })} />
                 <button className={`icon-button tiny ${repo.muted ? "muted-active" : ""}`} aria-label={repo.muted ? t("Activar avisos del repositorio") : t("Silenciar avisos del repositorio")} onClick={() => actionMutation.mutate({ path: `/api/spaces/${activeSpace?.id}/repos/${repo.id}`, method: "PATCH", body: { muted: !repo.muted } })}>{repo.muted ? <BellOff size={14} /> : <Bell size={14} />}</button>
                 <button className="icon-button tiny danger-button" aria-label={t("Quitar repositorio del espacio")} onClick={() => { if (window.confirm(tf("¿Quitar {repo}?", { repo: `${repo.owner}/${repo.name}` }))) actionMutation.mutate({ path: `/api/spaces/${activeSpace?.id}/repos/${repo.id}`, method: "DELETE" }); }}><Trash2 size={14} /></button>
@@ -1397,17 +1382,18 @@ function App() {
       </div>}
 
       {addOpen && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) closeAddDialog(); }} onKeyDown={(event) => { if (event.key === "Escape") closeAddDialog(); }}>
-        <form className="settings-modal add-modal" onSubmit={(event) => void addRepository(event)} role="dialog" aria-modal="true" aria-labelledby="add-repo-title">
+        <form className="settings-modal add-modal" onSubmit={(event) => { event.preventDefault(); setAddError(""); setBrowserOpen(true); }} role="dialog" aria-modal="true" aria-labelledby="add-repo-title">
           <div className="panel-heading"><div><span className="eyebrow">{t("NUEVO REPOSITORIO")}</span><h2 id="add-repo-title">{t("Añadir repositorio")}</h2></div><button type="button" className="icon-button" aria-label={t("Cerrar")} onClick={closeAddDialog}><X size={18} /></button></div>
           <div className="settings-content">
-            <div className="form-field">
-              <label htmlFor="add-repo-input">{t("Repositorio")}</label>
-              <div className="repo-field-row">
-                <input id="add-repo-input" autoFocus autoComplete="off" spellCheck={false} placeholder="owner/repo" value={repoName} onChange={(event) => { setRepoName(event.target.value); setAddError(""); }} />
-                <button type="button" className="button soft" onClick={() => setBrowserOpen(true)}><GitBranch size={15} /> {t("Añadir desde GitHub")}</button>
+            <fieldset className="provider-field" disabled={adding}>
+              <legend>{t("Cuenta")}</legend>
+              <div className="provider-options">
+                {accounts.filter((account) => account.connected).map((account) => (
+                  <RepoAccountOption key={account.id} account={account} showBadge={accounts.length > 1}
+                    checked={repoAccountId === account.id} onSelect={() => { setRepoAccountId(account.id); setAddError(""); }} />
+                ))}
               </div>
-              <small>{t("Escribe el nombre completo o explora los repositorios a los que tienes acceso.")}</small>
-            </div>
+            </fieldset>
             <div className="form-field">
               <label htmlFor="add-repo-stale">{t("Días para considerar una rama obsoleta")} <em>{t("(opcional)")}</em></label>
               <input id="add-repo-stale" type="number" min="1" max="3650" placeholder={tf("Global: {count} días", { count: settings.globalStaleDays })} value={repoStaleDays} onChange={(event) => setRepoStaleDays(event.target.value)} />
@@ -1417,12 +1403,13 @@ function App() {
           </div>
           <div className="modal-actions">
             <button type="button" className="button soft" onClick={closeAddDialog} disabled={adding}>{t("Cancelar")}</button>
-            <button type="submit" className="button primary" disabled={adding || !repoName.trim()}>{adding ? <><LoaderCircle className="spin" size={15} /> {t("Añadiendo…")}</> : <><Plus size={15} /> {t("Añadir repositorio")}</>}</button>
+            <button type="submit" autoFocus className="button primary" disabled={adding || !accounts.some((account) => account.connected && account.id === repoAccountId)}><GitBranch size={15} /> {t("Elegir repositorios")}</button>
           </div>
         </form>
       </div>}
 
       {browserOpen && <RepoBrowser
+        provider={selectedProvider}
         repositories={catalogQuery.data?.repositories}
         account={catalogQuery.data?.user.login}
         tokensUrl={catalogQuery.data?.tokensUrl}
@@ -1435,6 +1422,7 @@ function App() {
         onConfirm={(names) => void addFromBrowser(names)}
       />}
 
+      {accountsOpen && <AccountsDialog accounts={accounts} onClose={() => setAccountsOpen(false)} onChanged={accountsChanged} />}
       {notice && <Toast message={notice} tone={noticeTone} onClose={() => setNotice("")} />}
     </div>
   );
@@ -1442,6 +1430,8 @@ function App() {
 
 function SortableRepo(props: {
   repo: Repo; search: string; searchTerms: string[]; focusedRepoId?: number; focusActive?: boolean; highlightedElement: { repoId: number; type: string; reference: string } | null; temporaryCollapse?: SearchCollapse; onTemporaryCollapse: (change: CollapseChange) => void;
+  showAccountBadge: boolean;
+  account?: Account;
   jira?: JiraSettings; onNode: (id: number, element: HTMLElement | null) => void;
   spaceId: number; onError: (message: string) => void;
   onMute: (muted: boolean) => void; onRemove: () => void; onDeleteBranch: (branch: Branch) => void;
@@ -1474,10 +1464,10 @@ function SortableRepo(props: {
     props.onNode(repo.id, node);
   }, [setNodeRef, repo.id, props.onNode]);
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.6 : 1 };
-  const snapshot = repo.snapshot;
+  const snapshot = repo.syncErrorStatus === 401 ? null : repo.snapshot;
   const repoMatches = Boolean(search) && matchesRepoSearch(`${repo.owner}/${repo.name}`, searchTerms);
   const pulls = (snapshot?.pullRequests ?? []).filter((pull) => !search || repoMatches || matchesSearch(pull, searchTerms));
-  const hasPendingReview = pulls.some((pull) => !["APPROVED", "CHANGES_REQUESTED"].includes(pull.reviewDecision));
+  const hasPendingReview = pulls.some((pull) => pull.reviewDecision !== null && !["APPROVED", "CHANGES_REQUESTED"].includes(pull.reviewDecision));
   const pullCount = snapshot && pulls.length !== snapshot.pullRequests.length ? `${pulls.length}/${snapshot.pullRequests.length}` : pulls.length;
   const branchMatches = (branch: Branch) => !search || repoMatches || matchesRepoSearch(branch.name, searchTerms) || matchesRepoSearch(branch.lastCommitAuthor ?? "", searchTerms);
   const workingBranches = snapshot?.branches.filter((branch) => !branch.staleReason && !branch.cicd && !branch.protected && branch.name !== snapshot.defaultBranch && branchMatches(branch)) ?? [];
@@ -1514,8 +1504,9 @@ function SortableRepo(props: {
         <button className="drag-handle" aria-label={t("Arrastrar para reordenar")} {...attributes} {...listeners}><GripVertical size={17} /></button>
         <span className="repo-symbol"><GitBranch size={17} /></span>
         <div className="repo-heading">
-          <a href={snapshot?.url ?? `https://github.com/${repo.owner}/${repo.name}`} target="_blank" rel="noreferrer" data-tooltip={t("Abrir el repositorio en GitHub")}>{repo.owner}<span>/</span>{repo.name} <ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
-          {(repo.unreadEvents > 0 || snapshot) && <div className="repo-summary-badges">
+          <a href={snapshot?.url ?? `https://${repo.provider === "github" ? "github.com" : "bitbucket.org"}/${repo.owner}/${repo.name}`} target="_blank" rel="noreferrer">{repo.owner}<span>/</span>{repo.name} <ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
+          <div className="repo-summary-badges">
+            {props.showAccountBadge && <AccountBadge id={repo.accountId} account={props.account} />}
             {repo.unreadEvents > 0 && <span className="repo-unread" data-tooltip={tf("Avisos sin leer: {count}", { count: repo.unreadEvents })}>{repo.unreadEvents} {repo.unreadEvents === 1 ? t("nuevo") : t("nuevos")}</span>}
             {snapshot && <>
               <RepoSummaryBadge label={t("Pull requests abiertos")} count={pullCount} icon={<GitPullRequest size={12} />} />
@@ -1523,7 +1514,7 @@ function SortableRepo(props: {
               <RepoSummaryBadge label={t("Ramas obsoletas")} count={staleBranches.length} icon={<Clock3 size={12} />} warning={staleBranches.length > 0} />
               <RepoSummaryBadge label={t("Ramas protegidas")} count={protectedBranches.length} icon={<ShieldCheck size={12} />} />
             </>}
-          </div>}
+          </div>
         </div>
         <button type="button" className="icon-button tiny repo-toggle" aria-label={`${collapsed ? t("Desplegar") : t("Plegar")} ${repo.owner}/${repo.name}`}
           aria-expanded={!collapsed} aria-controls={detailsId} aria-disabled={collapseBusy}
@@ -1534,14 +1525,16 @@ function SortableRepo(props: {
         <button className="icon-button tiny danger-button" aria-label={t("Quitar repositorio del espacio")} onClick={props.onRemove}><X size={16} /></button>
       </div>
 
-      <div id={detailsId} className="repo-details" hidden={collapsed}>{snapshot ? <>
+      <div id={detailsId} className="repo-details" hidden={collapsed}>
+      {repo.syncError && <div className="callout error" role="alert">{tf("Error al actualizar: {error}", { error: repo.syncError })}</div>}
+      {snapshot ? <>
         <RepoSection {...sectionProps("pulls", pulls.length)} title={t("Pull requests")} icon={<GitPullRequest size={14} />} count={pullCount}>
           {pulls.length === 0 ? <p className="section-empty">{snapshot.pullRequests.length ? t("Ningún PR coincide con los filtros.") : t("No hay PRs abiertos.")}</p> :
             <div className="repo-item-list">{pulls.map((pull) => {
               const isHighlighted = highlightedElement?.repoId === repo.id && highlightedElement?.type?.startsWith("pr_") && String(highlightedElement?.reference) === String(pull.number);
               return <div className={`repo-item-card${isHighlighted ? " highlighted-item" : ""}`} key={pull.number}>
               <div className="repo-item-title-row">
-                <a className="repo-item-title" href={pull.url} target="_blank" rel="noreferrer" data-tooltip={tf("Abrir el PR #{number} en GitHub", { number: pull.number })}><span>{pull.title}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
+                <a className="repo-item-title" href={pull.url} target="_blank" rel="noreferrer"><span>{pull.title}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
                 <JiraLinks tickets={findJiraTickets(jira, pull.headRefName, pull.title)} />
                 {pull.isDraft && <span className="draft-badge">{t("Draft")}</span>}
               </div>
@@ -1565,7 +1558,7 @@ function SortableRepo(props: {
         <RepoSection {...sectionProps("stale", staleBranches.length)} title={t("Obsoletas")} icon={<Clock3 size={14} />} count={staleBranches.length} warning={staleBranches.length > 0}>
           {staleBranches.length === 0 ? <p className="section-empty">{t("Todo al día.")}</p> : <div className="branch-list">{staleBranches.map((branch) => {
             const isHighlighted = highlightedElement?.repoId === repo.id && highlightedElement?.type === "branch_stale" && highlightedElement?.reference === branch.name;
-            return <BranchRow key={branch.name} branch={branch} jira={jira} repoUrl={snapshot.url} stale onDelete={() => props.onDeleteBranch(branch)} highlighted={isHighlighted} />;
+            return <BranchRow key={branch.name} branch={branch} jira={jira} repoUrl={snapshot.url} stale deleteBlocked={snapshot.protectionAvailable === false} onDelete={snapshot.protectionAvailable === false ? undefined : () => props.onDeleteBranch(branch)} highlighted={isHighlighted} />;
           })}</div>}
         </RepoSection>
         {showProtected && <RepoSection {...sectionProps("protected", protectedBranches.length)} title={t("Protegidas")} icon={<ShieldCheck size={14} />}
@@ -1574,7 +1567,7 @@ function SortableRepo(props: {
             <div className="branch-list">{protectedBranches.map((branch) => <BranchRow key={branch.name} branch={branch} jira={jira} repoUrl={snapshot.url} locked />)}</div>}
         </RepoSection>}
         <div className="repo-footer">{repo.fetchedAt ? tf("Actualizado {age}", { age: age(repo.fetchedAt) }) : t("Pendiente de actualización")}{repo.staleDays ? tf(" · Umbral {count} d", { count: repo.staleDays }) : ""}</div>
-      </> : <div className="repo-loading"><LoaderCircle className="spin" size={16} /> {t("Esperando datos de GitHub…")}</div>}</div>
+      </> : !repo.syncError && <div className="repo-loading"><LoaderCircle className="spin" size={16} /> {t("Cargando repositorios…")}</div>}</div>
     </article>
   );
 }
@@ -1645,14 +1638,15 @@ function RepoSection({ id, title, icon, count, warning, className = "", collapse
 }
 
 function WorkingBranchCard({ branch, repoUrl, jira, highlighted = false }: { branch: Branch; repoUrl: string; jira?: JiraSettings; highlighted?: boolean }) {
-  const ref = branch.name.split("/").map(encodeURIComponent).join("/");
+  const bitbucket = repoUrl.startsWith("https://bitbucket.org/");
+  const ref = bitbucket ? encodeURIComponent(branch.name) : branch.name.split("/").map(encodeURIComponent).join("/");
   const latestPull = branch.associatedPullRequests?.reduce<NonNullable<Branch["associatedPullRequests"]>[number] | undefined>(
     (latest, pull) => !latest || pull.number > latest.number ? pull : latest, undefined,
   );
   const hasOpenPull = latestPull?.state === "OPEN" && latestPull.isDraft === false;
   return <div className={`repo-item-card working-branch${highlighted ? " highlighted-item" : ""}`}>
     <div className="repo-item-title-row">
-      <a className="repo-item-title working-branch-link" href={`${repoUrl}/tree/${ref}`} target="_blank" rel="noreferrer" data-tooltip={tf("Abrir la rama {branch} en GitHub", { branch: branch.name })}><span>{branch.name}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
+      <a className="repo-item-title working-branch-link" href={`${repoUrl}/${bitbucket ? "branch" : "tree"}/${ref}`} target="_blank" rel="noreferrer"><span>{branch.name}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
       <JiraLinks tickets={findJiraTickets(jira, branch.name)} />
     </div>
     <div className="repo-item-meta branch-meta">
@@ -1667,17 +1661,21 @@ function WorkingBranchCard({ branch, repoUrl, jira, highlighted = false }: { bra
   </div>;
 }
 
-function BranchRow({ branch, jira, repoUrl, stale = false, locked = false, onDelete, highlighted = false }: { branch: Branch; jira?: JiraSettings; repoUrl?: string; stale?: boolean; locked?: boolean; onDelete?: () => void; highlighted?: boolean }) {
-  const ref = branch.name.split("/").map(encodeURIComponent).join("/");
+function BranchRow({ branch, jira, repoUrl, stale = false, locked = false, deleteBlocked = false, onDelete, highlighted = false }: { branch: Branch; jira?: JiraSettings; repoUrl?: string; stale?: boolean; locked?: boolean; deleteBlocked?: boolean; onDelete?: () => void; highlighted?: boolean }) {
+  const bitbucket = repoUrl?.startsWith("https://bitbucket.org/") ?? false;
+  const ref = bitbucket ? encodeURIComponent(branch.name) : branch.name.split("/").map(encodeURIComponent).join("/");
   return <div className={`branch-row ${stale ? `stale ${branch.staleKind ?? ""}` : ""} ${locked ? "locked" : ""} ${highlighted ? "highlighted-item" : ""}`}>
     <GitBranch size={14} />
     {repoUrl
-      ? <a className="branch-name branch-link" href={`${repoUrl}/tree/${ref}`} target="_blank" rel="noreferrer" title={branch.name} data-tooltip={tf("Abrir la rama {branch} en GitHub", { branch: branch.name })}><span>{branch.name}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
+      ? <a className="branch-name branch-link" href={`${repoUrl}/${bitbucket ? "branch" : "tree"}/${ref}`} target="_blank" rel="noreferrer" title={branch.name}><span>{branch.name}</span><ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>
       : <span className="branch-name" title={branch.name}>{branch.name}</span>}
     <JiraLinks tickets={findJiraTickets(jira, branch.name)} />
     {locked && <span className="cicd-tag" title={t("Rama protegida: no se marca como obsoleta ni se puede borrar")}>{branch.cicd ? "CI/CD" : t("Protegida")}</span>}
     {branch.protected && <span className="protected-tag" title={t("Rama protegida")}><ShieldCheck size={12} /></span>}
-    {stale && <><span className="stale-reason" title={staleReason(branch.staleReason)}>{staleReason(branch.staleReason)}</span><button className="delete-branch" aria-label={t("Borrar rama de GitHub")} onClick={onDelete}><Trash2 size={14} /></button></>}
+    {stale && <><span className="stale-reason" title={staleReason(branch.staleReason)}>{staleReason(branch.staleReason)}</span>{deleteBlocked
+      ? <button type="button" className="branch-delete-warning" aria-label={t("No se pudieron consultar las protecciones. No se pueden borrar ramas.")}
+        data-tooltip={t("No se pudieron consultar las protecciones. No se pueden borrar ramas.")}><AlertTriangle size={14} aria-hidden="true" /></button>
+      : onDelete && <button className="delete-branch" aria-label={t("Borrar rama")} onClick={onDelete}><Trash2 size={14} /></button>}</>}
   </div>;
 }
 
@@ -1687,6 +1685,7 @@ function MergePill({ pull }: { pull: Pull }) {
 }
 
 function CIIcon({ ci }: { ci: string }) {
+  if (ci === "UNKNOWN") return <Clock3 size={13} />;
   if (["SUCCESS", "NEUTRAL", "SKIPPED"].includes(ci)) return <CircleCheck size={13} />;
   if (["FAILURE", "ERROR", "TIMED_OUT", "ACTION_REQUIRED"].includes(ci)) return <CircleAlert size={13} />;
   return <LoaderCircle size={13} />;

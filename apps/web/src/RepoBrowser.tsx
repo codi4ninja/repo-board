@@ -4,10 +4,11 @@ import { Archive, Check, CircleAlert, ExternalLink, GitBranch, GitFork, LoaderCi
 
 export type CatalogRepository = {
   full_name: string; owner: string; avatar_url: string; private: boolean; html_url: string;
-  description: string | null; language: string | null; stars: number; fork: boolean; archived: boolean; pushed_at: string | null;
+  description: string | null; language: string | null; stars: number | null; fork: boolean | null; archived: boolean | null; pushed_at: string | null;
 };
 
 type Props = {
+  provider: "github" | "bitbucket";
   repositories: CatalogRepository[] | undefined;
   account: string | undefined;
   tokensUrl: string | undefined;
@@ -31,7 +32,7 @@ function pushedAgo(value: string | null): string {
   return tf("Hace {count} a", { count: Math.floor(days / 365) });
 }
 
-export function RepoBrowser({ repositories, account, tokensUrl, loading, error, added, busy, onRefresh, onClose, onConfirm }: Props) {
+export function RepoBrowser({ provider, repositories, account, tokensUrl, loading, error, added, busy, onRefresh, onClose, onConfirm }: Props) {
   const [search, setSearch] = useState("");
   const [owner, setOwner] = useState("all");
   const [visibility, setVisibility] = useState<"all" | "private" | "public">("all");
@@ -64,7 +65,7 @@ export function RepoBrowser({ repositories, account, tokensUrl, loading, error, 
     <div className="modal-backdrop top" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
       <section className="browser-modal" role="dialog" aria-modal="true" aria-labelledby="browser-title">
         <div className="panel-heading">
-          <div><span className="eyebrow">GITHUB</span><h2 id="browser-title">{t("Elegir repositorios")}</h2></div>
+          <div><span className="eyebrow">{provider === "github" ? "GITHUB" : "BITBUCKET"}</span><h2 id="browser-title">{t("Elegir repositorios")}</h2></div>
           <button type="button" className="icon-button" aria-label={t("Cerrar")} onClick={onClose} disabled={busy}><X size={18} /></button>
         </div>
 
@@ -82,17 +83,17 @@ export function RepoBrowser({ repositories, account, tokensUrl, loading, error, 
         </div>
 
         <div className="browser-body">
-          {loading && <div className="browser-state"><LoaderCircle className="spin" size={20} /> {t("Cargando repositorios de GitHub…")}</div>}
+          {loading && <div className="browser-state"><LoaderCircle className="spin" size={20} /> {t("Cargando repositorios…")}</div>}
           {error && <div className="callout error" role="alert"><CircleAlert size={16} /><span>{error}</span></div>}
           {repositories && repositories.length === 0 && <div className="browser-empty">
             <CircleAlert size={22} />
             <strong>{t("El token no da acceso a ningún repositorio")}{account ? <> {t("de")} <em>{account}</em></> : ""}</strong>
-            <p>{t("La conexión funciona, pero GitHub no devuelve repositorios para este token. Causas habituales:")}</p>
+            {provider === "github" && <><p>{t("La conexión funciona, pero GitHub no devuelve repositorios para este token. Causas habituales:")}</p>
             <ul>
               <li><em>{t("Organización con SSO:")}</em> {t("autoriza el token para ella con")} <em>Configure SSO</em>.</li>
               <li><em>{t("Token de grano fino:")}</em> {t("debe tener como propietario del recurso la organización y acceso a los repositorios; la organización puede exigir aprobación.")}</li>
               <li><em>{t("Token clásico:")}</em> {t("necesita los permisos")} <code>repo</code> {t("y")} <code>read:org</code>.</li>
-            </ul>
+            </ul></>}
             <div className="browser-empty-actions">
               <button type="button" className="button soft" onClick={onRefresh}><RefreshCw size={14} /> {t("Actualizar lista")}</button>
               {tokensUrl && <a className="button soft" href={tokensUrl} target="_blank" rel="noreferrer">{t("Gestionar tokens")} <ExternalLink className="github-link-icon" size={12} aria-hidden="true" /></a>}
@@ -109,7 +110,7 @@ export function RepoBrowser({ repositories, account, tokensUrl, loading, error, 
                   aria-pressed={isSelected} disabled={isAdded || busy} onClick={() => toggle(repo.full_name)}>
                   <span className="tile-check">{isSelected && <Check size={13} />}</span>
                   <span className="tile-head">
-                    <img src={repo.avatar_url} alt="" loading="lazy" />
+                    {repo.avatar_url && <img src={repo.avatar_url} alt="" loading="lazy" />}
                     <span className="tile-name"><small>{repo.owner}</small><strong>{repo.full_name.slice(repo.owner.length + 1)}</strong></span>
                   </span>
                   <span className="tile-description">{repo.description ?? t("Sin descripción")}</span>
@@ -118,8 +119,8 @@ export function RepoBrowser({ repositories, account, tokensUrl, loading, error, 
                     {repo.fork && <span className="tile-badge"><GitFork size={11} /> Fork</span>}
                     {repo.archived && <span className="tile-badge warn"><Archive size={11} /> {t("Archivado")}</span>}
                     {repo.language && <span>{repo.language}</span>}
-                    {repo.stars > 0 && <span><Star size={11} /> {repo.stars}</span>}
-                    <span>{pushedAgo(repo.pushed_at)}</span>
+                    {repo.stars !== null && repo.stars > 0 && <span><Star size={11} /> {repo.stars}</span>}
+                    {(provider === "github" || repo.pushed_at) && <span>{pushedAgo(repo.pushed_at)}</span>}
                   </span>
                   {isAdded && <span className="tile-added"><GitBranch size={12} /> {t("Ya está en el tablero")}</span>}
                 </button>

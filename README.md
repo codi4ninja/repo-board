@@ -1,6 +1,6 @@
 # Repo Board
 
-Tablero local para revisar pull requests, estado de CI y ramas de varios repositorios de GitHub. La aplicación es monousuario; la web solo se publica en `127.0.0.1`.
+Tablero local para revisar pull requests, estado de CI y ramas de repositorios de GitHub.com y Bitbucket Cloud. La aplicación es monousuario; la web solo se publica en `127.0.0.1`.
 
 ## Arquitectura
 
@@ -9,7 +9,7 @@ El proyecto está organizado como un monorepositorio de npm con tres componentes
 | Componente | Tecnología | Responsabilidad |
 | --- | --- | --- |
 | [Interfaz](apps/web) | React, TypeScript y Vite | Presenta Repo Board, Databoard y NotesBoard, consulta la API y recibe actualizaciones por SSE. |
-| [API](apps/api) | Node.js, Fastify, Drizzle y SQLite | Gestiona espacios, ajustes y credenciales; consulta GitHub y lee las fuentes de Databoard. |
+| [API](apps/api) | Node.js, Fastify, Drizzle y SQLite | Gestiona espacios, ajustes y credenciales; consulta los proveedores y lee las fuentes de Databoard. |
 | [Escritorio](electron) | Electron | Abre la misma interfaz, inicia la API local y gestiona la ventana, la bandeja y los datos de escritorio. |
 
 ```text
@@ -17,7 +17,7 @@ Navegador o ventana Electron
       (interfaz web)
            │ HTTP / SSE
            ▼
-       API local ──────► GitHub / fuentes web y locales
+       API local ──────► GitHub / Bitbucket / fuentes web y locales
            │
            ▼
     SQLite + clave
@@ -30,15 +30,18 @@ Consulta el [manual de ejecución](HOWTO.md), la [especificación](docs/especifi
 ## Requisitos
 
 - Docker Desktop con Docker Compose, o Node.js 22+ para desarrollo local.
-- Un **token personal de GitHub** (PAT) con acceso a los repositorios que quieras ver. Consulta [cómo crearlo](docs/github-token.md).
+- Un token personal con acceso a los repositorios que quieras ver: consulta
+  [GitHub](docs/github-token.md) o la sección de Bitbucket más abajo.
 
 ## Ejecutar con Docker Compose
 
 1. Copia `.env.example` a `.env`. Opcionalmente, define `GITHUB_TOKEN` para conectarte sin pegar el token en la interfaz.
 2. Desde la raíz del proyecto, crea la carpeta de datos si no existe (`New-Item -ItemType Directory -Force data` en PowerShell, o la carpeta indicada por `DATA_DIR`). Detén el servidor de desarrollo y ejecuta `docker compose up --build -d`.
-3. Abre <http://127.0.0.1:8080>. Si no definiste `GITHUB_TOKEN`, pega el token en la pantalla de conexión y crea un espacio para empezar.
+3. Abre <http://127.0.0.1:8080>. Pulsa **Conectar** en la pantalla inicial y
+   elige GitHub o Bitbucket en el formulario, donde puedes consultar su ayuda;
+   crea un espacio para empezar.
 
-Docker y desarrollo local usan la misma carpeta `DATA_DIR` (por defecto, `data` en la raíz); Docker la monta en `/data`. Protege esa carpeta: contiene SQLite y `auth/github/encryption.key`, la clave AES-256-GCM para descifrar el token de GitHub guardado. Conserva la clave junto con SQLite al hacer copias de seguridad. En Linux, la carpeta debe permitir escritura al usuario del contenedor (`node`, UID 1000).
+Docker y desarrollo local usan la misma carpeta `DATA_DIR` (por defecto, `data` en la raíz); Docker la monta en `/data`. Protege esa carpeta: contiene SQLite y `auth/github/encryption.key`, la clave AES-256-GCM para descifrar los tokens guardados. Conserva la clave junto con SQLite al hacer copias de seguridad. En Linux, la carpeta debe permitir escritura al usuario del contenedor (`node`, UID 1000).
 
 Al actualizar, la API mueve automáticamente la clave antigua de la raíz de `DATA_DIR` a `auth/github/encryption.key` si todavía no existe allí. Si recuperas datos del antiguo volumen `repo-board-data`, detén ambas API y copia la base y su clave antes de iniciar la nueva versión. No borres el volumen antiguo ni sobrescribas una base local que ya tenga datos.
 
@@ -72,16 +75,84 @@ Invoke-RestMethod http://127.0.0.1:8080/api/health
 
 ## Funcionalidad
 
-- Conexión con token personal: se pega una vez en la interfaz (o se define con `GITHUB_TOKEN`); se valida contra GitHub, permanece en la API y se cifra en SQLite.
+- Varias cuentas de GitHub.com y Bitbucket Cloud, con tokens independientes
+  cifrados en SQLite. La conexión anterior y `GITHUB_TOKEN` siguen funcionando.
 - Espacios con nombre, descripción, notas internas, repositorios y ajustes independientes. Las instalaciones nuevas empiezan sin espacios; se crean desde la interfaz.
-- Repositorios añadidos manualmente o desde una ventana con cuadrícula de los repositorios accesibles con el token.
-- Tarjetas de PR de solo lectura con enlace a GitHub, checks y decisiones de revisión; ramas activas y borrado confirmado de ramas obsoletas.
+- Repositorios de distintas cuentas y proveedores en el mismo espacio, añadidos
+  desde el catálogo de la cuenta seleccionada con **Elegir repositorios**.
+- Tarjetas de PR de solo lectura con enlace al proveedor, checks y decisiones
+  de revisión disponibles; ramas activas y borrado confirmado de ramas obsoletas.
 - Búsqueda temporal, plegado persistente, reordenación, silenciamiento por repo, notificaciones del navegador, sonido, modo no molestar y actualizaciones por SSE.
 - En el tablero de repositorios, la búsqueda admite términos separados por comas: muestra las coincidencias de cualquiera de ellos e ignora los espacios alrededor.
 - Cabecera y pie visibles al desplazarse por el tablero, con un botón en la cabecera para volver al principio.
 - Tema claro u oscuro, tamaño de letra e idioma en Personalización, guardados en el navegador; el panel también muestra la versión de la aplicación. El catalán es el predeterminado; también se ofrecen español, inglés, francés, portugués, italiano, alemán, gallego y euskera. Los datos y documentos del usuario no se traducen.
 - Enlaces a Jira: en Ajustes → Enlaces a Jira, indica la URL y uno o varios patrones para todos los repositorios del espacio. Sin ambos datos no se muestran enlaces; con el patrón `PROJ`, un ticket `PROJ-15` enlaza a `<URL>/browse/PROJ-15`.
 - Polling de un minuto; fallos por repo se registran sin detener la actualización de los siguientes repositorios.
+
+### Cuentas y Bitbucket Cloud
+
+Abre **Cuentas** en la cabecera o **Conectar** en la pantalla inicial y añade cada cuenta con un
+nombre y su token. Al añadir repositorios, selecciona la cuenta; también puedes
+asignar otra cuenta del mismo proveedor a un repositorio existente desde sus
+ajustes. Las cuentas añadidas no se pueden eliminar mientras estén asociadas a
+repositorios o fuentes. La conexión anterior de GitHub se conserva al actualizar
+y puede desconectarse; para recuperar sus datos, vuelve a conectarla.
+GitHub Enterprise Cloud en `github.com` se conecta como GitHub; los servidores
+propios de GitHub y Bitbucket y GitLab todavía no están admitidos.
+
+Al añadir una cuenta, **¿Cómo obtenerlo?** abre las instrucciones del proveedor
+en el idioma de la aplicación. Las ayudas están en [help/](help), organizadas
+por proveedor e idioma. Al incorporar un conector, añade sus archivos para todos
+los idiomas y ejecuta la prueba
+`node --experimental-strip-types --test apps\web\test\account-help.test.mjs`.
+
+Cada cuenta tiene un distintivo numerado y de color estable, que también
+aparece en sus repositorios. El panel muestra el usuario y, cuando el proveedor
+la facilita, la caducidad del token. Bitbucket Cloud no proporciona la
+caducidad mediante esta consulta y se muestra «Sin datos».
+
+Para Bitbucket, crea un [API token con permisos](https://support.atlassian.com/bitbucket-cloud/docs/using-api-tokens/)
+y elige Bitbucket Cloud en **Cuentas**. Si indicas el correo de la cuenta
+de Atlassian, se usa autenticación Basic y se guarda el correo cifrado junto
+al token. Si lo dejas vacío se usa Bearer. Al renovar el token, vuelve a
+indicar el correo si quieres usar Basic.
+
+| Uso | Alcances del token |
+| --- | --- |
+| Perfil y conexión | `read:user:bitbucket` |
+| Catálogo de espacios | `read:workspace:bitbucket` |
+| Repositorios, ramas, archivos y estados de CI | `read:repository:bitbucket` |
+| Pull requests | `read:pullrequest:bitbucket` |
+| Detalle de Bitbucket Pipelines (opcional, aún no consultado por Repo Board) | `read:pipeline:bitbucket` |
+| Comprobar restricciones de ramas | `admin:repository:bitbucket` |
+| Borrar ramas | `write:repository:bitbucket` |
+
+Para **solo lectura**, concede los cuatro permisos `read:*` de perfil,
+catálogo, repositorios y PR; el de Pipelines es opcional.
+Para **borrar ramas desde Repo Board**, conserva esos cuatro y añade **ambos**
+`admin:repository:bitbucket` y `write:repository:bitbucket`. Tu usuario debe
+tener escritura y acceso administrativo al repositorio: el token no amplía sus
+derechos. Admin y Write no incluyen Read automáticamente.
+
+El permiso administrativo es amplio; no lo concedas para solo lectura. Sin
+acceso a las restricciones, el tablero funciona, pero se bloquea el borrado
+por seguridad. Tampoco se borran las ramas principales o protegidas.
+No hace falta `delete:repository:bitbucket`: permite borrar repositorios, no
+es el alcance necesario para borrar ramas.
+
+Si necesitas cambiar los permisos, genera un nuevo token y actualízalo en
+**Cuentas**. Consulta los [permisos oficiales de Atlassian](https://support.atlassian.com/bitbucket-cloud/docs/api-token-permissions/)
+y la [ayuda de Bitbucket en español](help/bitbucket/es.md).
+Los PR abiertos muestran aprobaciones, cambios solicitados o revisión pendiente,
+consultando los participantes de cada PR. Si queda un revisor asignado sin
+aprobar, la revisión sigue pendiente. Los conflictos se consultan mediante los
+checks Git de Bitbucket; «Sin conflictos» no garantiza que se pueda fusionar:
+pueden existir otros bloqueos por permisos, políticas o comprobaciones.
+Si Bitbucket no puede evaluar el merge, o no publica estados de CI para el
+commit, el indicador correspondiente muestra «Sin datos».
+El detalle de ejecuciones, pasos y logs de Bitbucket Pipelines requiere
+`read:pipeline:bitbucket`, pero aún no se consulta desde Repo Board. Añadir
+ese permiso no configura un pipeline ni crea estados de CI para el commit.
 
 ## NotesBoard
 
@@ -110,10 +181,16 @@ Para añadir un documento Markdown, elige «Documento Markdown (.md)» e indica 
 | Origen | Ejemplos |
 | --- | --- |
 | GitHub | `https://github.com/owner/repo/blob/main/datos/ventas.csv`, `owner/repo/datos/ventas.csv`, `owner/repo/datos/ventas.csv@dev` (rama) |
+| Bitbucket Cloud | `https://bitbucket.org/workspace/repo/src/main/datos/ventas.csv` |
 | Web | `https://example.com/datos/clientes.json` (el formato sale de la extensión o del tipo de contenido) |
 | Local | `C:\datos\ventas.csv`, `file:///C:/datos/ventas.csv`, `./ejemplos/ejemplo-ventas.csv` (relativa a la raíz del proyecto) |
 
 Los archivos de [ejemplos/](ejemplos) (`ejemplo-ventas.csv`, `ejemplo-tareas.json`, `ejemplo-clientes.xml`, `ejemplo-noticias.rss`) sirven de fuentes de prueba. Las rutas locales se leen en el equipo donde corre la API (con Docker, el contenedor).
+
+Para archivos privados de GitHub o Bitbucket, selecciona la cuenta al crear la
+fuente. En modo automático se usa la única cuenta aplicable; si hay varias,
+elige una. Las rutas abreviadas sin URL usan el proveedor de la cuenta elegida.
+Las credenciales no se envían a URLs web genéricas.
 
 **Documentación de una fuente.** Si junto al archivo existe otro con el mismo nombre y extensión `.md` (por ejemplo `ventas.md` junto a `ventas.csv`, en la misma ubicación y rama), aparece un icono de información junto al de recarga que abre su contenido en un modal. Se admite Markdown con tablas; el HTML crudo no se interpreta, las imágenes se sustituyen por su texto alternativo y solo se enlazan URLs `http(s)`. Los `.md` de ejemplo están en [ejemplos/](ejemplos).
 

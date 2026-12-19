@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Contas",
+    "Cuenta": "Conta",
+    "Proveedor": "Provedor",
+    "Conectar": "Conectar",
+    "Nueva cuenta": "Nova conta",
+    "Eliminar cuenta": "Eliminar conta",
+    "Actualizar token": "Actualizar token",
+    "Sin datos": "Sen datos",
+    "Caducidad del token": "Caducidade do token",
+    "Cargando…": "Cargando…",
+    "¿Cómo obtenerlo?": "Como obtelo?",
+    "Correo de Atlassian": "Correo de Atlassian",
+    "No se encontró la ayuda para {provider} ({language}).": "Non se atopou a axuda para {provider} ({language}).",
+    "Automática": "Automática",
+    "¿Eliminar la cuenta «{name}»?": "Eliminar a conta «{name}»?",
+    "Error al actualizar: {error}": "Erro ao actualizar: {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Non se puideron consultar as proteccións. Non se poden borrar ramas.",
+    "en {provider}. Esta acción no se puede deshacer.": "en {provider}. Esta acción non se pode desfacer.",
     "Insertar tabla": "Inserir táboa",
     "Eliminar tabla": "Eliminar táboa",
     "Menú de columna": "Menú da columna",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "Non se atopou o repositorio {repo} ou o token non ten acceso a el."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucket rexeitou a autenticación (401). Revisa o token e o correo de Atlassian.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucket denegou o acceso ao perfil (403). Comproba o permiso read:user:bitbucket.",
     "Datos de la nota no válidos.": "Datos da nota non válidos.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Só se pode cambiar a visibilidade das notas rematadas ou descartadas.",
     "No se encontró la nota.": "Non se atopou a nota.",

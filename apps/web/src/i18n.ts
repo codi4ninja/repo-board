@@ -26,6 +26,24 @@ export function isLanguage(value: string | null): value is Language {
 export const LANGUAGE_STORAGE_KEY = "repo-board-language";
 
 const catalan = {
+  "Cuentas": "Comptes",
+  "Cuenta": "Compte",
+  "Proveedor": "Proveïdor",
+  "Conectar": "Connectar",
+  "Nueva cuenta": "Compte nou",
+  "Eliminar cuenta": "Eliminar compte",
+  "Actualizar token": "Actualitzar token",
+  "Sin datos": "Sense dades",
+  "Caducidad del token": "Caducitat del token",
+  "Cargando…": "Carregant…",
+  "¿Cómo obtenerlo?": "Com obtenir-lo?",
+  "Correo de Atlassian": "Correu d’Atlassian",
+  "No se encontró la ayuda para {provider} ({language}).": "No s'ha trobat l'ajuda per a {provider} ({language}).",
+  "Automática": "Automàtica",
+  "¿Eliminar la cuenta «{name}»?": "Voleu eliminar el compte «{name}»?",
+  "Error al actualizar: {error}": "Error en actualitzar: {error}",
+  "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "No s'han pogut consultar les proteccions. No es poden esborrar branques.",
+  "en {provider}. Esta acción no se puede deshacer.": "a {provider}. Aquesta acció no es pot desfer.",
   "Insertar tabla": "Inserir taula",
   "Eliminar tabla": "Eliminar taula",
   "Menú de columna": "Menú de columna",
@@ -558,6 +576,8 @@ export function staleReason(reason: string | null): string {
 }
 
 const apiErrors = {
+  "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucket ha rebutjat l’autenticació (401). Revisa el token i el correu d’Atlassian.",
+  "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucket ha denegat l’accés al perfil (403). Comprova el permís read:user:bitbucket.",
   "Datos de la nota no válidos.": "Dades de la nota no vàlides.",
   "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Només es pot canviar la visibilitat de les notes acabades o descartades.",
   "No se encontró la nota.": "No s'ha trobat la nota.",

@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Konten",
+    "Cuenta": "Konto",
+    "Proveedor": "Anbieter",
+    "Conectar": "Verbinden",
+    "Nueva cuenta": "Neues Konto",
+    "Eliminar cuenta": "Konto löschen",
+    "Actualizar token": "Token aktualisieren",
+    "Sin datos": "Keine Daten",
+    "Caducidad del token": "Token-Ablauf",
+    "Cargando…": "Laden…",
+    "¿Cómo obtenerlo?": "Wie erhalte ich ihn?",
+    "Correo de Atlassian": "Atlassian-E-Mail-Adresse",
+    "No se encontró la ayuda para {provider} ({language}).": "Die Hilfe für {provider} ({language}) wurde nicht gefunden.",
+    "Automática": "Automatisch",
+    "¿Eliminar la cuenta «{name}»?": "Konto „{name}“ löschen?",
+    "Error al actualizar: {error}": "Aktualisierung fehlgeschlagen: {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Schutzregeln konnten nicht geprüft werden. Branches können nicht gelöscht werden.",
+    "en {provider}. Esta acción no se puede deshacer.": "auf {provider}. Diese Aktion kann nicht rückgängig gemacht werden.",
     "Insertar tabla": "Tabelle einfügen",
     "Eliminar tabla": "Tabelle löschen",
     "Menú de columna": "Spaltenmenü",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "Das {repo}-Repository wurde nicht gefunden oder das Token hat keinen Zugriff darauf."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucket hat die Anmeldung abgelehnt (401). Prüfe Token und Atlassian-E-Mail-Adresse.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucket hat den Profilzugriff verweigert (403). Prüfe die Berechtigung read:user:bitbucket.",
     "Datos de la nota no válidos.": "Ungültige Notizdaten.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Die Sichtbarkeit kann nur für erledigte oder verworfene Notizen geändert werden.",
     "No se encontró la nota.": "Die Notiz wurde nicht gefunden.",

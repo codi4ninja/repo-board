@@ -20,7 +20,7 @@ Los datos se guardan en `%APPDATA%\Repo Board\data`. Si ya existe la carpeta de 
 
 Para usar un perfil independiente, se puede iniciar el ejecutable con `--user-data-dir=<carpeta>`; sus datos y preferencias se guardarán en esa carpeta.
 
-Las bases de escritorio y de los modos web/Docker son **independientes**: los cambios no se sincronizan. Para recuperar un token guardado, conserva juntos la base y `auth/github/encryption.key`. Quien pueda copiar ambos puede descifrar el token. Las preferencias de `localStorage` del navegador web no se importan. La desinstalación conserva los datos de usuario.
+Las bases de escritorio y de los modos web/Docker son **independientes**: los cambios no se sincronizan. Para recuperar los tokens guardados, conserva juntos la base y `auth/github/encryption.key`. Quien pueda copiar ambos puede descifrarlos. Las preferencias de `localStorage` del navegador web no se importan. La desinstalación conserva los datos de usuario.
 
 El instalador no incluye el archivo `.env` del proyecto. Si existe `GITHUB_TOKEN` en el entorno de ejecución, la aplicación lo utiliza; en caso contrario se puede conectar desde la interfaz. Las rutas locales relativas nuevas de Databoard se resuelven desde la carpeta Documentos del usuario; las rutas absolutas ya guardadas no se modifican.
 

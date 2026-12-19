@@ -32,6 +32,10 @@ sqlite.exec(`
     key TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(space_id, key)
   );
   CREATE TABLE IF NOT EXISTS auth (id INTEGER PRIMARY KEY CHECK(id = 1), token TEXT NOT NULL, scopes TEXT NOT NULL, updated_at TEXT NOT NULL);
+  CREATE TABLE IF NOT EXISTS accounts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL CHECK(provider IN ('github', 'bitbucket')),
+    label TEXT NOT NULL, login TEXT NOT NULL, avatar_url TEXT NOT NULL, token TEXT NOT NULL, updated_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS data_sources (
     id INTEGER PRIMARY KEY AUTOINCREMENT, space_id INTEGER NOT NULL REFERENCES spaces(id) ON DELETE CASCADE,
     name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'github', owner TEXT NOT NULL, repo TEXT NOT NULL, path TEXT NOT NULL, ref TEXT,
@@ -105,6 +109,36 @@ if (repoColumns.some((column) => column.name === "space_id") && repoColumns.some
   `);
 }
 
+const currentRepoColumns = sqlite.prepare("PRAGMA table_info(repos)").all() as Array<{ name: string }>;
+if (!currentRepoColumns.some((column) => column.name === "account_id")) {
+  sqlite.pragma("foreign_keys = OFF");
+  try {
+    sqlite.transaction(() => {
+      sqlite.exec(`
+        CREATE TABLE repos_next (
+          id INTEGER PRIMARY KEY AUTOINCREMENT, space_id INTEGER REFERENCES spaces(id) ON DELETE CASCADE,
+          owner TEXT NOT NULL, name TEXT NOT NULL, provider TEXT NOT NULL DEFAULT 'github',
+          account_id INTEGER NOT NULL DEFAULT 0, position INTEGER NOT NULL DEFAULT 0,
+          stale_days INTEGER, muted INTEGER NOT NULL DEFAULT 0, collapsed INTEGER NOT NULL DEFAULT 0,
+          collapsed_sections TEXT NOT NULL DEFAULT '{}', source TEXT NOT NULL DEFAULT 'manual',
+          UNIQUE(space_id, provider, owner, name)
+        );
+        INSERT INTO repos_next (id, space_id, owner, name, position, stale_days, muted, collapsed, collapsed_sections, source)
+          SELECT id, space_id, owner, name, position, stale_days, muted, collapsed, collapsed_sections, source FROM repos;
+        DROP TABLE repos;
+        ALTER TABLE repos_next RENAME TO repos;
+      `);
+    })();
+  } finally {
+    sqlite.pragma("foreign_keys = ON");
+  }
+  const migratedRepoColumns = sqlite.prepare("PRAGMA table_info(repos)").all() as Array<{ name: string }>;
+  if (!migratedRepoColumns.some((column) => column.name === "remote_id")) {
+    sqlite.exec("ALTER TABLE repos ADD COLUMN remote_id TEXT");
+  }
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS repos_space_provider_remote_id ON repos(space_id, provider, remote_id) WHERE remote_id IS NOT NULL");
+}
+
 const dataSourceColumns = sqlite.prepare("PRAGMA table_info(data_sources)").all() as Array<{ name: string }>;
 if (!dataSourceColumns.some((column) => column.name === "kind")) {
   sqlite.exec("ALTER TABLE data_sources ADD COLUMN kind TEXT NOT NULL DEFAULT 'github'");
@@ -114,6 +148,9 @@ if (!dataSourceColumns.some((column) => column.name === "auto_refresh")) {
 }
 if (!dataSourceColumns.some((column) => column.name === "refresh_minutes")) {
   sqlite.exec("ALTER TABLE data_sources ADD COLUMN refresh_minutes INTEGER");
+}
+if (!dataSourceColumns.some((column) => column.name === "account_id")) {
+  sqlite.exec("ALTER TABLE data_sources ADD COLUMN account_id INTEGER NOT NULL DEFAULT 0");
 }
 
 export const db = drizzle(sqlite);

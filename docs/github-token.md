@@ -1,6 +1,6 @@
 # Conectar Repo Board con un token personal (PAT)
 
-Repo Board se conecta a GitHub con un **token personal de acceso**. No necesita que un propietario de la organización instale ni apruebe ninguna aplicación; solo que la organización permita este tipo de token.
+Repo Board se conecta a GitHub.com con un **token personal de acceso**. No necesita que un propietario de la organización instale ninguna aplicación; la organización debe permitir el token y puede requerir su aprobación.
 
 ## Opción A: token clásico (la más sencilla)
 
@@ -34,11 +34,13 @@ Repo Board se conecta a GitHub con un **token personal de acceso**. No necesita 
 
 Muchas organizaciones exigen que un propietario apruebe los tokens de grano fino, o los tienen desactivados. En ese caso usa la opción A.
 
+La fecha de caducidad solo aparece cuando GitHub la devuelve para el token.
+
 ## Usar el token
 
 ### Pegarlo en la pantalla de conexión
 
-Abre <http://127.0.0.1:8080>, pega el token y pulsa **Conectar con GitHub**. Se valida contra GitHub y se guarda cifrado (AES-256-GCM) en la API local; no vuelve al navegador. Puedes desconectar con el icono de salida de la barra superior.
+Abre <http://127.0.0.1:8080>, pega el token y pulsa **Conectar con GitHub**. Se valida contra GitHub y se guarda cifrado (AES-256-GCM) en la API local; no vuelve al navegador. Para conectar otras identidades, abre **Cuentas**, selecciona GitHub y añade un nombre y un token para cada una. Desde ahí puedes actualizar las credenciales o eliminar las cuentas añadidas que no estén en uso.
 
 ### Definirlo en `.env`
 

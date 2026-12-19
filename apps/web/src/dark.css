@@ -30,6 +30,17 @@
 :root[data-theme="dark"] .repo-card.repo-has-pending-review,
 :root[data-theme="dark"] .repo-card.repo-highlighted,
 :root[data-theme="dark"] .repo-card.repo-search-match { border-color: var(--green); }
+:root[data-theme="dark"] .account-card { background: #202e3a; border-color: #3b4b58; }
+:root[data-theme="dark"] .account-card-name strong { color: #edf3f7; }
+:root[data-theme="dark"] :is(.account-card-name > span, .account-card-expiry, .account-card-expiry svg) { color: #aab8c5; }
+:root[data-theme="dark"] :is(.provider-field legend, .account-token-heading label) { color: #d3dde5; }
+:root[data-theme="dark"] .provider-option:not(:has(input:checked)) { color: #d3dde5; background: #121b24; border-color: #485968; }
+:root[data-theme="dark"] .accounts-modal .provider-option { --account-accent: #8fb6f5; --option-text: #d3e2f8; --option-bg: #203851; --option-border: #719bd3; }
+:root[data-theme="dark"] .repo-account-option { --option-text: #bcebd6; }
+:root[data-theme="dark"] .account-help-link { color: #a9c7f5; }
+:root[data-theme="dark"] .account-help-link:hover { color: #d3e2f8; }
+:root[data-theme="dark"] .account-help-link:focus-visible { outline-color: #a9c7f5; }
+:root[data-theme="dark"] .accounts-modal .account-form .form-field > input:focus { border-color: #8fb6f5; box-shadow: inset 0 0 0 1px #8fb6f5; }
 
 :root[data-theme="dark"] :is(.repo-details, .repo-section, .event-row, .setting-row, .setting-block,
   .managed-repos, .managed-repo, .modal-actions, .data-grid-scroll, .data-grid td, .doc-content td) {
@@ -74,7 +85,7 @@
 :root[data-theme="dark"] :is(.font-size-control, .source-search, .data-search) { border-color: #485968; }
 :root[data-theme="dark"] .font-size-option { color: #c1cbd4; }
 :root[data-theme="dark"] :is(.font-size-option:hover, .icon-button:hover, .icon-button.active,
-  .profile-trigger:hover, .profile-trigger[aria-expanded="true"], .text-button:hover, .source-list li:hover, .columns-option:hover) {
+  .text-button:hover, .source-list li:hover, .columns-option:hover) {
   color: #f0f5f8;
   background: #303e4b;
 }
@@ -117,6 +128,8 @@
 :root[data-theme="dark"] .branch-row.stale.merged { background: #40263d; border-color: #75486a; }
 :root[data-theme="dark"] .branch-row.stale.merged .branch-name { color: #f1c0df; }
 :root[data-theme="dark"] .branch-row.stale.merged .stale-reason,
+:root[data-theme="dark"] .branch-delete-warning { color: #efbf70; }
+:root[data-theme="dark"] .branch-delete-warning:hover, :root[data-theme="dark"] .branch-delete-warning:focus-visible { background: #49381e; }
 :root[data-theme="dark"] .branch-row.stale.merged .delete-branch { color: #efa8d5; }
 :root[data-theme="dark"] .branch-row.stale.closed { background: #462723; border-color: #864740; }
 :root[data-theme="dark"] .branch-row.stale.closed .branch-name { color: #ffc2bb; }

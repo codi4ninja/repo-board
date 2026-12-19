@@ -3,13 +3,16 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { XMLParser } from "fast-xml-parser";
 import { fetchRepositoryFile, MAX_FILE_BYTES } from "./github.js";
+import { fetchBitbucketFile } from "./bitbucket.js";
+import type { Provider } from "./accounts.js";
 
 export type SourceFormat = "csv" | "json" | "xml" | "rss";
 export type Cell = string | number | boolean | null;
 export type ParsedTable = { columns: string[]; rows: Cell[][]; truncated: boolean };
-export type SourceKind = "github" | "web" | "local";
+export type SourceKind = "github" | "bitbucket" | "web" | "local";
 export type LocatedSource = { kind: SourceKind; owner: string; repo: string; path: string; ref: string | null; format: SourceFormat; text: string };
 export type StoredLocation = { kind: SourceKind; owner: string; repo: string; path: string; ref: string | null };
+export type SourceCredential = { provider: Provider; token: string };
 
 export const MAX_ROWS = 20_000;
 export const MAX_COLUMNS = 200;
@@ -87,6 +90,48 @@ export function addressCandidates(input: string): Candidate[] {
   return safe;
 }
 
+function bitbucketCandidates(input: string): Candidate[] {
+  const text = input.trim();
+  let parts: string[];
+  let urlMode = false;
+  let ref: string | null = null;
+  if (/^https?:\/\//i.test(text)) {
+    let url: URL;
+    try { url = new URL(text); } catch { throw invalid("La URL de Bitbucket no es válida."); }
+    if (url.protocol !== "https:" || url.hostname !== "bitbucket.org" || url.username || url.password) throw invalid("La URL de Bitbucket no es válida.");
+    parts = url.pathname.split("/").filter(Boolean).map(decodeURIComponent);
+    if (parts[2] !== "src") throw invalid("Indica la URL de un archivo de Bitbucket.");
+    parts.splice(2, 1);
+    urlMode = true;
+  } else {
+    let body = text;
+    const at = body.lastIndexOf("@");
+    if (at > 0) { ref = body.slice(at + 1) || null; body = body.slice(0, at); }
+    parts = body.split("/");
+  }
+  const [owner, repo, ...rest] = parts;
+  if (!owner || !repo || !rest.length || [owner, repo].some((part) => part === "." || part === ".." || /[\s\\/]/.test(part))) {
+    throw invalid("Indica el archivo con formato workspace/repo/ruta o mediante su URL de Bitbucket.");
+  }
+  const candidates = urlMode
+    ? rest.slice(1).map((_, index) => ({ owner, repo, ref: rest.slice(0, index + 1).join("/"), path: rest.slice(index + 1).join("/") }))
+    : [{ owner, repo, ref, path: rest.join("/") }];
+  const safe = candidates.filter((candidate) => candidate.path.length > 0 && candidate.path.length <= 500
+    && !candidate.path.split("/").some((segment) => !segment || segment === "." || segment === "..")
+    && (candidate.ref === null || /^[^\s~^:?*[\\]{1,200}$/.test(candidate.ref)));
+  if (!safe.length) throw invalid("La dirección del archivo de Bitbucket no es válida.");
+  return safe;
+}
+
+async function readRepositoryFile(kind: "github" | "bitbucket", candidate: Candidate, credential?: SourceCredential): Promise<string | null> {
+  if (credential && credential.provider !== kind) throw invalid("La cuenta seleccionada no corresponde al proveedor del archivo.");
+  if (kind === "bitbucket") {
+    if (!credential) throw invalid("Selecciona una cuenta de Bitbucket.");
+    return await fetchBitbucketFile(candidate.owner, candidate.repo, candidate.path, candidate.ref, credential);
+  }
+  return await fetchRepositoryFile(candidate.owner, candidate.repo, candidate.path, candidate.ref, credential);
+}
+
 const tooBig = () => invalid("El archivo supera el máximo de 10 MB.");
 
 function localPathFrom(text: string): string | null {
@@ -134,7 +179,7 @@ function refineFormat(format: SourceFormat, text: string): SourceFormat {
 }
 
 // Acepta una URL de GitHub, una URL web, una ruta local (absoluta, file:// o ./relativa a la raíz del proyecto) o owner/repo/ruta.
-export async function locateSource(address: string): Promise<LocatedSource> {
+export async function locateSource(address: string, credential?: SourceCredential): Promise<LocatedSource> {
   const input = address.trim();
   const localPath = localPathFrom(input);
   if (localPath) {
@@ -148,7 +193,7 @@ export async function locateSource(address: string): Promise<LocatedSource> {
   if (/^https?:\/\//i.test(input)) {
     let url: URL;
     try { url = new URL(input); } catch { throw invalid("La URL no es válida."); }
-    if (!["github.com", "www.github.com", "raw.githubusercontent.com"].includes(url.hostname)) {
+    if (!["github.com", "www.github.com", "raw.githubusercontent.com", "bitbucket.org"].includes(url.hostname)) {
       const loaded = await readWeb(url.href);
       if (!loaded) throw invalid("No se encontró el recurso web (HTTP 404).");
       const format = formatFromPath(url.pathname) ?? formatFromContentType(loaded.contentType);
@@ -157,18 +202,19 @@ export async function locateSource(address: string): Promise<LocatedSource> {
     }
   }
 
-  const candidates = addressCandidates(input);
+  const kind = /^https?:\/\//i.test(input) ? (new URL(input).hostname === "bitbucket.org" ? "bitbucket" : "github") : (credential?.provider ?? "github");
+  const candidates = kind === "bitbucket" ? bitbucketCandidates(input) : addressCandidates(input);
   const supported = candidates.filter((candidate) => formatFromPath(candidate.path));
   if (supported.length === 0) throw invalid("Formato no admitido: el archivo debe ser .csv, .json, .xml o .rss.");
   for (const candidate of supported) {
-    const text = await fetchRepositoryFile(candidate.owner, candidate.repo, candidate.path, candidate.ref);
+    const text = await readRepositoryFile(kind, candidate, credential);
     if (text === null) continue;
-    return { kind: "github", ...candidate, format: refineFormat(formatFromPath(candidate.path) as SourceFormat, text), text };
+    return { kind, ...candidate, format: refineFormat(formatFromPath(candidate.path) as SourceFormat, text), text };
   }
   throw invalid("No se encontró el archivo en GitHub. Comprueba la dirección y que tu token tenga acceso al repositorio.");
 }
 
-export async function locateMarkdownSource(address: string): Promise<StoredLocation & { format: "md" }> {
+export async function locateMarkdownSource(address: string, credential?: SourceCredential): Promise<StoredLocation & { format: "md" }> {
   let url: URL;
   try { url = new URL(address); } catch { throw invalid("Indica una URL web válida para el archivo Markdown."); }
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
@@ -179,8 +225,16 @@ export async function locateMarkdownSource(address: string): Promise<StoredLocat
   if (["github.com", "www.github.com", "raw.githubusercontent.com"].includes(url.hostname)) {
     for (const candidate of addressCandidates(url.href)) {
       if (!/\.md$/i.test(candidate.path)) continue;
-      if (await fetchRepositoryFile(candidate.owner, candidate.repo, candidate.path, candidate.ref) !== null) {
+      if (await readRepositoryFile("github", candidate, credential) !== null) {
         return { kind: "github", ...candidate, format: "md" };
+      }
+      if (url.hostname === "bitbucket.org") {
+        for (const candidate of bitbucketCandidates(url.href)) {
+          if (/\.md$/i.test(candidate.path) && await readRepositoryFile("bitbucket", candidate, credential) !== null) {
+            return { kind: "bitbucket", ...candidate, format: "md" };
+          }
+        }
+        throw invalid("No se encontró el archivo Markdown en Bitbucket. Comprueba la dirección y los permisos del token.");
       }
     }
     throw invalid("No se encontró el archivo Markdown en GitHub. Comprueba la dirección y los permisos del token.");
@@ -190,17 +244,21 @@ export async function locateMarkdownSource(address: string): Promise<StoredLocat
 }
 
 // Vuelve a leer una fuente ya guardada. Devuelve null si el origen ya no existe.
-export async function loadSourceText(source: StoredLocation): Promise<string | null> {
+export async function loadSourceText(source: StoredLocation, credential?: SourceCredential): Promise<string | null> {
   if (source.kind === "local") return await readLocal(source.path);
   if (source.kind === "web") return (await readWeb(source.path))?.text ?? null;
-  return await fetchRepositoryFile(source.owner, source.repo, source.path, source.ref);
+  return await readRepositoryFile(source.kind, source, credential);
 }
 
 const MAX_DOC_CHARS = 200_000;
 const withMarkdownExtension = (path: string) => path.replace(/\.[^./\\]+$/, "") + ".md";
 
 // La documentación es opcional: el mismo nombre con extensión .md junto al archivo. Cualquier fallo se trata como "sin documentación".
-export async function loadSourceDoc(source: StoredLocation): Promise<string | null> {
+export async function loadSourceDoc(source: StoredLocation, credential?: SourceCredential): Promise<string | null> {
+  if (source.kind === "github" || source.kind === "bitbucket") {
+    const text = await readRepositoryFile(source.kind, { ...source, path: withMarkdownExtension(source.path) }, credential);
+    return text === null || !text.trim() ? null : text.slice(0, MAX_DOC_CHARS);
+  }
   try {
     let text: string | null;
     if (source.kind === "local") text = await readLocal(withMarkdownExtension(source.path));
@@ -208,7 +266,7 @@ export async function loadSourceDoc(source: StoredLocation): Promise<string | nu
       const url = new URL(source.path);
       url.pathname = withMarkdownExtension(url.pathname);
       text = (await readWeb(url.href))?.text ?? null;
-    } else text = await fetchRepositoryFile(source.owner, source.repo, withMarkdownExtension(source.path), source.ref);
+    } else text = null;
     return text === null || !text.trim() ? null : text.slice(0, MAX_DOC_CHARS);
   } catch {
     return null;

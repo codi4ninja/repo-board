@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Account",
+    "Cuenta": "Account",
+    "Proveedor": "Provider",
+    "Conectar": "Connetti",
+    "Nueva cuenta": "Nuovo account",
+    "Eliminar cuenta": "Elimina account",
+    "Actualizar token": "Aggiorna token",
+    "Sin datos": "Nessun dato",
+    "Caducidad del token": "Scadenza del token",
+    "Cargando…": "Caricamento…",
+    "¿Cómo obtenerlo?": "Come ottenerlo?",
+    "Correo de Atlassian": "Email Atlassian",
+    "No se encontró la ayuda para {provider} ({language}).": "Guida per {provider} ({language}) non trovata.",
+    "Automática": "Automatica",
+    "¿Eliminar la cuenta «{name}»?": "Eliminare l'account «{name}»?",
+    "Error al actualizar: {error}": "Errore di aggiornamento: {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Impossibile verificare le protezioni. Non è possibile eliminare i rami.",
+    "en {provider}. Esta acción no se puede deshacer.": "su {provider}. Questa azione non può essere annullata.",
     "Insertar tabla": "Inserisci tabella",
     "Eliminar tabla": "Elimina tabella",
     "Menú de columna": "Menu colonna",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "Il repository {repo} non è stato trovato o il token non ha accesso ad esso."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucket ha rifiutato l’autenticazione (401). Controlla il token e l’email Atlassian.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucket ha negato l’accesso al profilo (403). Verifica il permesso read:user:bitbucket.",
     "Datos de la nota no válidos.": "Dati della nota non validi.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Si può cambiare la visibilità solo delle note completate o scartate.",
     "No se encontró la nota.": "Nota non trovata.",

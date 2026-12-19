@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Comptes",
+    "Cuenta": "Compte",
+    "Proveedor": "Fournisseur",
+    "Conectar": "Connecter",
+    "Nueva cuenta": "Nouveau compte",
+    "Eliminar cuenta": "Supprimer le compte",
+    "Actualizar token": "Actualiser le jeton",
+    "Sin datos": "Aucune donnée",
+    "Caducidad del token": "Expiration du jeton",
+    "Cargando…": "Chargement…",
+    "¿Cómo obtenerlo?": "Comment l'obtenir ?",
+    "Correo de Atlassian": "Adresse e-mail Atlassian",
+    "No se encontró la ayuda para {provider} ({language}).": "L'aide pour {provider} ({language}) est introuvable.",
+    "Automática": "Automatique",
+    "¿Eliminar la cuenta «{name}»?": "Supprimer le compte « {name} » ?",
+    "Error al actualizar: {error}": "Échec de l'actualisation : {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Les protections n'ont pas pu être vérifiées. Les branches ne peuvent pas être supprimées.",
+    "en {provider}. Esta acción no se puede deshacer.": "sur {provider}. Cette action est irréversible.",
     "Insertar tabla": "Insérer un tableau",
     "Eliminar tabla": "Supprimer le tableau",
     "Menú de columna": "Menu de colonne",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "Le dépôt {repo} n'a pas été trouvé ou le token n'y a pas accès."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucket a refusé l’authentification (401). Vérifiez le jeton et l’adresse e-mail Atlassian.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucket a refusé l’accès au profil (403). Vérifiez l’autorisation read:user:bitbucket.",
     "Datos de la nota no válidos.": "Données de note invalides.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Seule la visibilité des notes terminées ou abandonnées peut être modifiée.",
     "No se encontró la nota.": "La note est introuvable.",

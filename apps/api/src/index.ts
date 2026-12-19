@@ -11,9 +11,18 @@ import {
 } from "./github.js";
 import { loadSourceDoc, loadSourceText, locateMarkdownSource, locateSource, parseTable } from "./datasource.js";
 import { notes, snapshots } from "./schema.js";
+import { accountCredential, accountDetails, deleteAccount, listAccounts, saveAccount } from "./accounts.js";
+import { checkBitbucketRepository, currentBitbucketUser, deleteBitbucketBranch, fetchBitbucketRepository, listBitbucketRepositories } from "./bitbucket.js";
 
 const app = Fastify({ logger: true, bodyLimit: 256 * 1024 });
 const streams = new Set<{ spaceId: number; send: (event: StoredEvent) => void }>();
+const syncErrors = new Map<number, { message: string; statusCode: number | null }>();
+function recordSyncError(repoId: number, error: unknown) {
+  syncErrors.set(repoId, {
+    message: error instanceof Error ? error.message : "Error al actualizar repositorio.",
+    statusCode: error instanceof Error && "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : null,
+  });
+}
 const staticDir = process.env.REPO_BOARD_STATIC_DIR;
 let polling = false;
 
@@ -138,16 +147,24 @@ function backfillEventAuthors(repoId: number, previous: RepositorySnapshot | nul
 async function syncRepo(repo: StoredRepo): Promise<void> {
   if (repo.spaceId === null) return;
   const globalStale = Number(getSetting(repo.spaceId, "globalStaleDays", 30));
-  const snapshot = await fetchRepository(repo.owner, repo.name, repo.staleDays ?? globalStale, getCicdBranches(repo.spaceId));
+  const credential = accountCredential(repo.accountId);
+  if (credential.provider !== repo.provider) throw new Error("La cuenta no corresponde al proveedor del repositorio.");
+  const snapshot = repo.provider === "github"
+    ? await fetchRepository(repo.owner, repo.name, repo.staleDays ?? globalStale, getCicdBranches(repo.spaceId), repo.accountId === 0 ? undefined : credential)
+    : await fetchBitbucketRepository(repo.owner, repo.name, repo.staleDays ?? globalStale, getCicdBranches(repo.spaceId), credential);
+  if (!snapshot.remoteId) throw new Error("El proveedor no devolvió el identificador del repositorio.");
+  if (repo.remoteId && repo.remoteId !== snapshot.remoteId) throw new Error("El repositorio ha cambiado de identidad; comprueba su dirección.");
+  if (!repo.remoteId) db.update(repos).set({ remoteId: snapshot.remoteId }).where(eq(repos.id, repo.id)).run();
   const previous = readSnapshot(repo.id);
   collectEvents(repo.spaceId, repo.id, previous, snapshot);
   backfillEventAuthors(repo.id, previous, snapshot);
   db.insert(snapshots).values({ repoId: repo.id, data: JSON.stringify(snapshot), fetchedAt: new Date().toISOString() })
     .onConflictDoUpdate({ target: snapshots.repoId, set: { data: JSON.stringify(snapshot), fetchedAt: new Date().toISOString() } }).run();
+  syncErrors.delete(repo.id);
 }
 
 async function syncAll(spaceId?: number): Promise<void> {
-  if (polling || !getToken()) return;
+  if (polling) return;
   polling = true;
   try {
     const allRepos = db.select().from(repos)
@@ -155,15 +172,19 @@ async function syncAll(spaceId?: number): Promise<void> {
       .orderBy(asc(repos.position)).all();
     for (const repo of allRepos) {
       try { await syncRepo(repo); }
-      catch (error) { app.log.error({ repo: `${repo.owner}/${repo.name}`, error }, "Error al actualizar repositorio"); }
+      catch (error) {
+        recordSyncError(repo.id, error);
+        app.log.error({ repo: `${repo.owner}/${repo.name}`, error }, "Error al actualizar repositorio");
+      }
     }
   } finally { polling = false; }
 }
 
 const eventTypes = ["pr_new", "ci_failure", "pr_approved", "pr_changes_requested", "pr_merged", "pr_closed", "branch_stale"] as const;
 const repoInput = z.object({
-  owner: z.string().regex(/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/),
+  owner: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$/),
   name: z.string().regex(/^[A-Za-z0-9_.-]{1,100}$/),
+  accountId: z.number().int().min(0).optional(),
   staleDays: z.number().int().min(1).max(3650).nullable().optional(),
 });
 
@@ -426,12 +447,16 @@ app.delete<{ Params: { spaceId: string; id: string }; Querystring: { revision?: 
 
 app.get("/api/auth", async () => {
   const source = tokenSource();
-  if (!source) return { connected: false, source };
+  const fallback = () => {
+    const account = listAccounts().find((item) => item.id !== 0 && item.connected);
+    return account ? { connected: true, source: "stored" as const, user: { login: account.login, avatar_url: account.avatarUrl } } : null;
+  };
+  if (!source) return fallback() ?? { connected: false, source };
   try {
     const user = await currentUser();
     return { connected: true, source, user };
   } catch (error) {
-    return { connected: false, source: tokenSource(), error: error instanceof Error ? error.message : "Error de autenticación." };
+    return fallback() ?? { connected: false, source: tokenSource(), error: error instanceof Error ? error.message : "Error de autenticación." };
   }
 });
 
@@ -452,10 +477,55 @@ app.post("/api/auth/logout", async (_request, reply) => {
   return { connected: false };
 });
 
-app.get("/api/catalog", async () => {
-  if (!getToken()) throw Object.assign(new Error("Conecta una cuenta de GitHub para consultar tus repositorios."), { statusCode: 401 });
-  const [user, repositories] = await Promise.all([currentUser(), listUserRepositories()]);
-  return { user, repositories, tokensUrl: "https://github.com/settings/tokens" };
+const accountInput = z.object({
+  provider: z.enum(["github", "bitbucket"]),
+  label: z.string().trim().min(1).max(100),
+  token: z.string().trim().min(1).max(1000),
+  email: z.string().trim().max(254).pipe(z.email()).optional(),
+}).strict().refine(({ provider, email }) => provider === "bitbucket" || email === undefined);
+
+app.get("/api/accounts", async () => listAccounts());
+app.get<{ Params: { id: string } }>("/api/accounts/:id/details", async (request, reply) => {
+  const id = Number(request.params.id);
+  if (!Number.isSafeInteger(id) || id < 0) return reply.code(400).send({ message: "Cuenta no válida." });
+  return accountDetails(id);
+});
+app.post("/api/accounts", async (request, reply) => {
+  const parsed = accountInput.safeParse(request.body);
+  if (!parsed.success) return reply.code(400).send({ message: "Datos de la cuenta no válidos." });
+  const account = await saveAccount(parsed.data.provider, parsed.data.label, parsed.data.token, undefined, parsed.data.email);
+  void syncAll();
+  return reply.code(201).send(account);
+});
+app.put<{ Params: { id: string } }>("/api/accounts/:id", async (request, reply) => {
+  const parsed = accountInput.safeParse(request.body);
+  const id = Number(request.params.id);
+  if (!parsed.success || !Number.isSafeInteger(id) || id < 1) return reply.code(400).send({ message: "Datos de la cuenta no válidos." });
+  const account = await saveAccount(parsed.data.provider, parsed.data.label, parsed.data.token, id, parsed.data.email);
+  void syncAll();
+  return account;
+});
+app.delete<{ Params: { id: string } }>("/api/accounts/:id", async (request, reply) => {
+  const id = Number(request.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return reply.code(400).send({ message: "Cuenta no válida." });
+  deleteAccount(id);
+  return { deleted: true };
+});
+
+app.get<{ Querystring: { accountId?: string } }>("/api/catalog", async (request, reply) => {
+  const id = request.query.accountId === undefined ? 0 : Number(request.query.accountId);
+  if (!Number.isSafeInteger(id) || id < 0) return reply.code(400).send({ message: "Cuenta no válida." });
+  const credential = accountCredential(id);
+  if (credential.provider === "github") {
+    const [user, repositories] = await Promise.all([currentUser(credential), listUserRepositories(credential)]);
+    return { user, repositories, tokensUrl: "https://github.com/settings/tokens", provider: "github" };
+  }
+  const [user, items] = await Promise.all([currentBitbucketUser(credential), listBitbucketRepositories(credential)]);
+  const repositories = items.map((item) => ({
+    full_name: item.fullName, owner: item.workspace, avatar_url: item.avatarUrl ?? "", private: item.private,
+    html_url: item.url, description: item.description, language: item.language, stars: null, fork: null, archived: null, pushed_at: null,
+  }));
+  return { user, repositories, tokensUrl: "https://id.atlassian.com/manage-profile/security/api-tokens", provider: "bitbucket" };
 });
 
 app.get<{ Params: { spaceId: string } }>("/api/spaces/:spaceId/repos", async (request, reply) => {
@@ -467,6 +537,8 @@ app.get<{ Params: { spaceId: string } }>("/api/spaces/:spaceId/repos", async (re
   return allRepos.map((repo) => ({
     ...repo,
     snapshot: readSnapshot(repo.id),
+    syncError: syncErrors.get(repo.id)?.message ?? null,
+    syncErrorStatus: syncErrors.get(repo.id)?.statusCode ?? null,
     unreadEvents: counts.get(repo.id) ?? 0,
     fetchedAt: db.select().from(snapshots).where(eq(snapshots.repoId, repo.id)).get()?.fetchedAt ?? null,
   }));
@@ -477,14 +549,27 @@ app.post<{ Params: { spaceId: string } }>("/api/spaces/:spaceId/repos", async (r
   if (!space) return reply.code(404).send({ message: "No se encontró el espacio." });
   const parsed = repoInput.safeParse(request.body);
   if (!parsed.success) return reply.code(400).send({ message: "Indica un repositorio válido con formato owner/repo." });
-  if (!getToken()) return reply.code(401).send({ message: "Conecta una cuenta de GitHub antes de añadir repositorios." });
-  const { owner, name, staleDays } = parsed.data;
-  await checkRepository(owner, name);
+  const { owner, name, staleDays, accountId = 0 } = parsed.data;
+  const credential = accountCredential(accountId);
+  const duplicate = sqlite.prepare("SELECT id FROM repos WHERE space_id = ? AND provider = ? AND lower(owner) = lower(?) AND lower(name) = lower(?)")
+    .get(space.id, credential.provider, owner, name);
+  if (duplicate) return reply.code(409).send({ message: "Este repositorio ya está en el espacio." });
+  const remoteId = credential.provider === "github" ? await checkRepository(owner, name, credential)
+    : await checkBitbucketRepository(owner, name, credential);
+  if (db.select({ id: repos.id }).from(repos).where(and(eq(repos.spaceId, space.id), eq(repos.provider, credential.provider), eq(repos.remoteId, remoteId))).get()) {
+    return reply.code(409).send({ message: "Este repositorio ya está en el espacio." });
+  }
   const max = sqlite.prepare("SELECT COALESCE(MAX(position), -1) AS position FROM repos WHERE space_id = ?").get(space.id) as { position: number };
-  db.insert(repos).values({ spaceId: space.id, owner, name, position: max.position + 1, staleDays: staleDays ?? null, source: "manual" })
+  db.insert(repos).values({ spaceId: space.id, owner, name, provider: credential.provider, accountId, remoteId, position: max.position + 1, staleDays: staleDays ?? null, source: "manual" })
     .onConflictDoNothing().run();
-  const repo = db.select().from(repos).where(and(eq(repos.spaceId, space.id), eq(repos.owner, owner), eq(repos.name, name))).get();
-  if (repo) await syncRepo(repo);
+  const repo = db.select().from(repos).where(and(eq(repos.spaceId, space.id), eq(repos.provider, credential.provider), eq(repos.owner, owner), eq(repos.name, name))).get();
+  if (repo) {
+    try { await syncRepo(repo); }
+    catch (error) {
+      recordSyncError(repo.id, error);
+      app.log.error({ repo: `${owner}/${name}`, error }, "Error al actualizar repositorio");
+    }
+  }
   return reply.code(201).send({ added: true });
 });
 
@@ -495,6 +580,7 @@ app.delete<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/re
   const repo = db.select().from(repos).where(and(eq(repos.id, id), eq(repos.spaceId, space.id))).get();
   if (!repo) return reply.code(404).send({ message: "No se encontró el repositorio." });
   db.delete(repos).where(and(eq(repos.id, id), eq(repos.spaceId, space.id))).run();
+  syncErrors.delete(id);
   return { deleted: true };
 });
 
@@ -516,6 +602,7 @@ app.patch<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/rep
   if (!space) return reply.code(404).send({ message: "No se encontró el espacio." });
   const parsed = z.object({
     muted: z.boolean().optional(),
+    accountId: z.number().int().min(0).optional(),
     staleDays: z.number().int().min(1).max(3650).nullable().optional(),
     collapsed: z.boolean().optional(),
     collapsedSections: z.strictObject({
@@ -525,8 +612,18 @@ app.patch<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/rep
   if (!parsed.success) return reply.code(400).send({ message: parsed.error.issues[0]?.message ?? "Ajustes de repositorio no válidos." });
   if (Object.keys(parsed.data).length === 0) return reply.code(400).send({ message: "Ajustes de repositorio no válidos." });
   const changes = parsed.data;
+  if (changes.accountId !== undefined) {
+    const repo = db.select().from(repos).where(and(eq(repos.id, Number(request.params.id)), eq(repos.spaceId, space.id))).get();
+    if (!repo) return reply.code(404).send({ message: "No se encontró el repositorio." });
+    const credential = accountCredential(changes.accountId);
+    if (credential.provider !== repo.provider) return reply.code(400).send({ message: "La cuenta no corresponde al proveedor del repositorio." });
+    const remoteId = repo.provider === "github" ? await checkRepository(repo.owner, repo.name, credential)
+      : await checkBitbucketRepository(repo.owner, repo.name, credential);
+    if (repo.remoteId && repo.remoteId !== remoteId) return reply.code(409).send({ message: "La cuenta accede a otro repositorio con el mismo nombre." });
+  }
   const result = db.update(repos).set({
     ...(changes.muted !== undefined ? { muted: changes.muted } : {}),
+    ...(changes.accountId !== undefined ? { accountId: changes.accountId } : {}),
     ...(changes.staleDays !== undefined ? { staleDays: changes.staleDays } : {}),
     ...(changes.collapsed !== undefined ? { collapsed: changes.collapsed } : {}),
     ...(changes.collapsedSections !== undefined ? {
@@ -534,9 +631,15 @@ app.patch<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/rep
     } : {}),
   }).where(and(eq(repos.id, Number(request.params.id)), eq(repos.spaceId, space.id))).run();
   if (!result.changes) return reply.code(404).send({ message: "No se encontró el repositorio." });
-  if (changes.staleDays !== undefined) {
+  if (changes.staleDays !== undefined || changes.accountId !== undefined) {
     const repo = db.select().from(repos).where(and(eq(repos.id, Number(request.params.id)), eq(repos.spaceId, space.id))).get();
-    if (repo) await syncRepo(repo);
+    if (repo) {
+      try { await syncRepo(repo); }
+      catch (error) {
+        recordSyncError(repo.id, error);
+        app.log.error({ repo: `${repo.owner}/${repo.name}`, error }, "Error al actualizar repositorio");
+      }
+    }
   }
   return { updated: true };
 });
@@ -677,7 +780,9 @@ app.delete<{ Params: { spaceId: string; id: string }; Querystring: { name?: stri
   if (!repo) return reply.code(404).send({ message: "No se encontró el repositorio." });
   const branchName = request.query.name;
   if (!branchName) return reply.code(400).send({ message: "Indica la rama a borrar." });
+  await syncRepo(repo);
   const current = readSnapshot(repo.id);
+  if (current?.protectionAvailable === false) return reply.code(403).send({ message: "No se pudieron consultar las protecciones de Bitbucket; no se puede borrar la rama." });
   const branch = current?.branches.find((item) => item.name === branchName);
   if (isCicdBranch(branchName, current?.defaultBranch ?? "", getCicdBranches(space.id))) {
     return reply.code(400).send({ message: "Las ramas protegidas y la rama principal no se pueden borrar." });
@@ -685,7 +790,10 @@ app.delete<{ Params: { spaceId: string; id: string }; Querystring: { name?: stri
   if (!branch || !branch.staleReason || branch.protected) {
     return reply.code(400).send({ message: "Solo se pueden borrar ramas obsoletas que no estén protegidas ni sean la rama principal." });
   }
-  await deleteBranch(repo.owner, repo.name, branchName);
+  const credential = accountCredential(repo.accountId);
+  if (credential.provider !== repo.provider) return reply.code(400).send({ message: "La cuenta no corresponde al proveedor del repositorio." });
+  if (repo.provider === "github") await deleteBranch(repo.owner, repo.name, branchName, repo.accountId === 0 ? undefined : credential);
+  else await deleteBitbucketBranch(repo.owner, repo.name, branchName, credential);
   await syncRepo(repo);
   return { deleted: true };
 });
@@ -716,6 +824,7 @@ app.post<{ Params: { spaceId: string } }>("/api/spaces/:spaceId/data-sources", a
     name: sourceNameInput,
     address: z.string().trim().min(1, "Indica la dirección de la fuente.").max(600),
     type: z.enum(["file", "link"]).optional(),
+    accountId: z.number().int().min(0).optional(),
     // "start" inserta al principio; un id inserta justo antes de esa fuente; si se omite, va al final.
     insertBefore: z.union([z.literal("start"), z.number().int()]).optional(),
   }).strict().safeParse(request.body);
@@ -723,17 +832,38 @@ app.post<{ Params: { spaceId: string } }>("/api/spaces/:spaceId/data-sources", a
   if (db.select().from(dataSources).where(and(eq(dataSources.spaceId, space.id), eq(dataSources.name, parsed.data.name))).get()) {
     return reply.code(409).send({ message: "Ya existe una fuente con ese nombre." });
   }
+  let accountId = parsed.data.accountId;
+  if (accountId === undefined) {
+    const address = parsed.data.address;
+    let provider: "github" | "bitbucket" | undefined;
+    let repositoryAddress = false;
+    if (/^https?:\/\//i.test(address)) {
+      let host: string;
+      try { host = new URL(address).hostname; } catch { return reply.code(422).send({ message: "La URL no es válida." }); }
+      provider = ["github.com", "www.github.com", "raw.githubusercontent.com"].includes(host) ? "github"
+        : host === "bitbucket.org" ? "bitbucket" : undefined;
+      repositoryAddress = Boolean(provider);
+    } else if (!/^(?:file:|[A-Za-z]:[\\/]|[\\/]|\.{1,2}[\\/])/i.test(address)) {
+      repositoryAddress = true;
+    }
+    if (repositoryAddress) {
+      const candidates = listAccounts().filter((account) => account.connected && (!provider || account.provider === provider));
+      if (candidates.length > 1) return reply.code(422).send({ message: "Selecciona la cuenta que tiene acceso a esta fuente." });
+      if (candidates.length === 1) accountId = candidates[0].id;
+    }
+  }
+  const credential = accountId === undefined ? undefined : accountCredential(accountId);
   let located;
   if (parsed.data.type === "link") {
-    located = await locateMarkdownSource(parsed.data.address);
+    located = await locateMarkdownSource(parsed.data.address, credential);
   } else {
-    const file = await locateSource(parsed.data.address);
+    const file = await locateSource(parsed.data.address, credential);
     parseTable(file.format, file.text);
     located = file;
   }
   const max = sqlite.prepare("SELECT COALESCE(MAX(position), -1) AS position FROM data_sources WHERE space_id = ?").get(space.id) as { position: number };
   const result = db.insert(dataSources).values({
-    spaceId: space.id, name: parsed.data.name, kind: located.kind, owner: located.owner, repo: located.repo, path: located.path,
+    spaceId: space.id, name: parsed.data.name, kind: located.kind, accountId: located.kind === "github" || located.kind === "bitbucket" ? accountId ?? 0 : 0, owner: located.owner, repo: located.repo, path: located.path,
     ref: located.ref, format: located.format, position: max.position + 1, autoRefresh: located.format !== "md", createdAt: new Date().toISOString(),
   }).run();
   const newId = Number(result.lastInsertRowid);
@@ -801,11 +931,11 @@ app.get<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/data-
   if (!source) return reply.code(404).send({ message: "No se encontró la fuente." });
   if (source.kind === "link") return reply.code(400).send({ message: "Un enlace web no tiene documentación de fuente." });
   if (source.format === "md") {
-    const markdown = await loadSourceText({ ...source, kind: source.kind });
+    const markdown = await loadSourceText({ ...source, kind: source.kind }, source.kind === "github" || source.kind === "bitbucket" ? accountCredential(source.accountId) : undefined);
     if (markdown === null) return reply.code(404).send({ message: "El archivo Markdown ya no existe en su ubicación." });
     return { markdown };
   }
-  return { markdown: await loadSourceDoc({ ...source, kind: source.kind }) };
+  return { markdown: await loadSourceDoc({ ...source, kind: source.kind }, source.kind === "github" || source.kind === "bitbucket" ? accountCredential(source.accountId) : undefined) };
 });
 
 app.get<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/data-sources/:id/data", async (request, reply) => {
@@ -814,7 +944,7 @@ app.get<{ Params: { spaceId: string; id: string } }>("/api/spaces/:spaceId/data-
   const source = findSource(space.id, request.params.id);
   if (!source) return reply.code(404).send({ message: "No se encontró la fuente." });
   if (source.kind === "link" || source.format === "link" || source.format === "md") return reply.code(400).send({ message: "Esta fuente no contiene una tabla de datos." });
-  const text = await loadSourceText({ ...source, kind: source.kind });
+  const text = await loadSourceText({ ...source, kind: source.kind }, source.kind === "github" || source.kind === "bitbucket" ? accountCredential(source.accountId) : undefined);
   if (text === null) return reply.code(404).send({ message: source.kind === "github" ? "El archivo ya no existe en GitHub en esa ruta." : "El archivo ya no existe en su ubicación." });
   return { ...parseTable(source.format, text), fetchedAt: new Date().toISOString() };
 });

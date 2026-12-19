@@ -18,7 +18,7 @@ Aplicación de escritorio (se ejecuta en Docker Desktop) para **un único usuari
 | Usuarios | Uno por instancia |
 | Actualización de datos | Polling del servidor a GitHub cada **1 minuto** |
 | Configuración | SQLite con espacios creados desde la interfaz; no se precargan espacios ni repositorios |
-| Alta de repos | Diálogo con el campo `owner/repo` primero y una ventana flotante «Añadir desde GitHub» (cuadrícula con búsqueda y filtros) |
+| Alta de repos | Selección de cuenta y catálogo «Elegir repositorios» con búsqueda y filtros |
 | Contenido de columna | PRs abiertos, ramas en curso, ramas obsoletas y ramas protegidas (al final) |
 | Ramas protegidas | Lista configurable de patrones (`main, dev, staging, devops/*, devops-*`) + rama por defecto + protegidas en GitHub; nunca obsoletas ni borrables |
 | Enlaces a Jira | URL de Jira + patrones de proyecto configurables; icono de Jira junto al título de ramas y PRs |
@@ -53,8 +53,8 @@ Aplicación de escritorio (se ejecuta en Docker Desktop) para **un único usuari
 - Junto al nombre del espacio, **Editar espacio** y **Cambiar espacio** son botones de icono compactos y con poca separación. **Editar espacio** usa el estilo gris de **Ajustes** para distinguirse del botón verde **Cambiar espacio**. El formulario permite consultar y modificar el nombre, la descripción y las notas internas, y también se puede abrir desde **Ajustes**.
 - Los repositorios solo se muestran y actualizan dentro del espacio al que pertenecen. Se puede añadir el mismo repositorio a espacios distintos.
 
-- El botón **Añadir repo** abre un diálogo cuyo **primer campo** es el repositorio (`owner/repo`), con un botón **Añadir desde GitHub** a su lado. El repositorio se valida contra la API de GitHub antes de guardarlo.
-- **Añadir desde GitHub** abre una **ventana flotante** con una **cuadrícula** de tarjetas de los repositorios accesibles con el token (propios, colaborador y de organizaciones; hasta 1.000):
+- El botón **Añadir repo** abre un diálogo para elegir la cuenta y el umbral opcional. No se admite la entrada manual del nombre del repositorio.
+- **Elegir repositorios** abre una **ventana flotante** con una **cuadrícula** de tarjetas de los repositorios accesibles con la cuenta seleccionada:
   - Buscador por nombre, descripción o lenguaje; filtros por propietario y visibilidad (públicos y privados).
   - Cada tarjeta muestra propietario, nombre, descripción, lenguaje, estrellas, última actividad y marcas de privado, fork y archivado.
   - Selección múltiple; los repositorios ya añadidos aparecen deshabilitados. Se muestran 60 y se amplía con «Mostrar más».
@@ -234,7 +234,7 @@ El **borrado en bloque** de ramas obsoletas (antes la hipótesis 3) **no está i
 | Decisión abierta OAuth App vs GitHub App | Abierta | Cerrada: ninguna de las dos | OAuth App probada y descartada; GitHub App descartada sin llegar a usarse, por el mismo requisito de aprobación |
 | Variable de entorno | `GITHUB_CLIENT_ID` | `GITHUB_TOKEN` (opcional) | Consecuencia del cambio de autenticación |
 | Espacios | Tablero único | Espacios con repositorios, ajustes y notas independientes | Organización del trabajo desde la interfaz |
-| Alta de repos | Campo manual y lista con buscador | Diálogo con campo primero y ventana flotante con cuadrícula | Petición del usuario |
+| Alta de repos | Campo manual y lista con buscador | Selección exclusiva desde el catálogo de la cuenta | Petición del usuario |
 | Columna | PRs, en curso, obsoletas | + categoría **Protegidas** al final | Ramas de CI/CD que no deben contarse como en curso ni obsoletas |
 | Ramas protegidas | Solo la rama por defecto y las protegidas en GitHub | + patrones configurables | Ramas de CI/CD (`dev`, `staging`, `devops/*`) sin regla en GitHub |
 | Colores de ramas obsoletas | Una etiqueta de motivo | Magenta (mergeado), rojo (cerrado), ámbar (inactiva) | Petición del usuario |

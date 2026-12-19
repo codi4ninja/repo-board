@@ -13,6 +13,9 @@ export const repos = sqliteTable("repos", {
   spaceId: integer("space_id").references(() => spaces.id, { onDelete: "cascade" }),
   owner: text("owner").notNull(),
   name: text("name").notNull(),
+  provider: text("provider").$type<"github" | "bitbucket">().notNull().default("github"),
+  accountId: integer("account_id").notNull().default(0),
+  remoteId: text("remote_id"),
   position: integer("position").notNull().default(0),
   staleDays: integer("stale_days"),
   muted: integer("muted", { mode: "boolean" }).notNull().default(false),
@@ -21,7 +24,7 @@ export const repos = sqliteTable("repos", {
     .$type<Partial<Record<"pulls" | "working" | "stale" | "protected", boolean>>>()
     .notNull().default({}),
   source: text("source").notNull().default("manual"),
-}, (table) => [uniqueIndex("repos_space_owner_name").on(table.spaceId, table.owner, table.name)]);
+}, (table) => [uniqueIndex("repos_space_provider_owner_name").on(table.spaceId, table.provider, table.owner, table.name)]);
 
 export const snapshots = sqliteTable("snapshots", {
   repoId: integer("repo_id").primaryKey().references(() => repos.id, { onDelete: "cascade" }),
@@ -39,7 +42,8 @@ export const dataSources = sqliteTable("data_sources", {
   id: integer("id").primaryKey({ autoIncrement: true }),
   spaceId: integer("space_id").notNull().references(() => spaces.id, { onDelete: "cascade" }),
   name: text("name").notNull(),
-  kind: text("kind").$type<"github" | "web" | "local" | "link">().notNull().default("github"),
+  kind: text("kind").$type<"github" | "bitbucket" | "web" | "local" | "link">().notNull().default("github"),
+  accountId: integer("account_id").notNull().default(0),
   owner: text("owner").notNull(),
   repo: text("repo").notNull(),
   path: text("path").notNull(),

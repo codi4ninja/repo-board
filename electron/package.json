@@ -1,6 +1,6 @@
 {
   "name": "@repo-board/desktop",
-  "version": "1.2.1",
+  "version": "2.0.0",
   "description": "Repo Board para escritorio",
   "private": true,
   "main": "main.cjs",

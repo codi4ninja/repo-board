@@ -5,6 +5,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY apps/web/package.json apps/web/package.json
 RUN npm ci --workspace=@repo-board/web --include-workspace-root=false
 COPY apps/web apps/web
+COPY help help
 COPY electron/package.json electron/package.json
 RUN npm run build -w @repo-board/web
 

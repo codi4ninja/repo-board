@@ -2,6 +2,24 @@ import type { LocaleCatalog } from "./i18n";
 
 const catalog = {
   "messages": {
+    "Cuentas": "Kontuak",
+    "Cuenta": "Kontua",
+    "Proveedor": "Hornitzailea",
+    "Conectar": "Konektatu",
+    "Nueva cuenta": "Kontu berria",
+    "Eliminar cuenta": "Kontua ezabatu",
+    "Actualizar token": "Eguneratu tokena",
+    "Sin datos": "Daturik ez",
+    "Caducidad del token": "Tokenaren iraungitze-data",
+    "Cargando…": "Kargatzen…",
+    "¿Cómo obtenerlo?": "Nola lortu?",
+    "Correo de Atlassian": "Atlassianeko helbide elektronikoa",
+    "No se encontró la ayuda para {provider} ({language}).": "Ez da aurkitu {provider} ({language}) hornitzailearen laguntza.",
+    "Automática": "Automatikoa",
+    "¿Eliminar la cuenta «{name}»?": "«{name}» kontua ezabatu?",
+    "Error al actualizar: {error}": "Errorea eguneratzean: {error}",
+    "No se pudieron consultar las protecciones. No se pueden borrar ramas.": "Ezin izan dira babesak egiaztatu. Adarrak ezin dira ezabatu.",
+    "en {provider}. Esta acción no se puede deshacer.": "{provider} zerbitzuan. Ekintza hau ezin da desegin.",
     "Insertar tabla": "Txertatu taula",
     "Eliminar tabla": "Ezabatu taula",
     "Menú de columna": "Zutabe menua",
@@ -499,6 +517,8 @@ const catalog = {
     "No se encontró el repositorio {repo} o el token no tiene acceso a él.": "Ez da {repo} biltegia aurkitu edo tokenak ez du bertara sarbiderik."
   },
   "errors": {
+    "Bitbucket rechazó la autenticación (401). Revisa el token y el correo de Atlassian.": "Bitbucketek autentifikazioa baztertu du (401). Egiaztatu tokena eta Atlassianeko helbide elektronikoa.",
+    "Bitbucket denegó el acceso al perfil (403). Comprueba el permiso read:user:bitbucket.": "Bitbucketek profilerako sarbidea ukatu du (403). Egiaztatu read:user:bitbucket baimena.",
     "Datos de la nota no válidos.": "Oharraren datuak baliogabeak dira.",
     "Solo se puede cambiar la visibilidad de notas terminadas o descartadas.": "Amaitutako edo baztertutako oharren ikusgaitasuna bakarrik alda daiteke.",
     "No se encontró la nota.": "Ez da oharra aurkitu.",
