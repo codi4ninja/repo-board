@@ -38,6 +38,14 @@ test("la licencia y el aviso de copyright se incluyen en cada paquete", () => {
   }
 });
 
+test("el origen de actualizaciones es GitHub y el empaquetado no publica nada", () => {
+  const { config } = buildOptions("win32", "x64", "backend", "license");
+  assert.deepEqual(config.publish, { provider: "github", owner: "codi4ninja", repo: "repo-board" });
+  assert.ok(config.files.includes("updater.cjs"));
+  const script = readFileSync(config.nsis.include, "utf8");
+  assert.match(script, /\$\{ifNot\} \$\{isUpdated\}[\s\S]*repo-board-install-language/);
+});
+
 test("el historial de cambios se incluye en el paquete", () => {
   const { config } = buildOptions("win32", "x64", "backend", "license");
   assert.ok(config.extraResources.some((resource) =>
@@ -52,7 +60,7 @@ test("el historial de cambios se incluye en el paquete", () => {
 
 test("el instalador permite elegir los idiomas de la interfaz", () => {
   const { config } = buildOptions("win32", "x64", "backend", "license");
-  assert.equal(config.nsis.artifactName, "Repo Board Setup ${version}.${ext}");
+  assert.equal(config.nsis.artifactName, "Repo-Board-Setup-${version}.${ext}");
   assert.equal(config.nsis.displayLanguageSelector, true);
   assert.deepEqual(config.nsis.installerLanguages, ["ca_ES", "eu_ES", "gl_ES", "es_ES", "en_US", "fr_FR", "pt_PT", "it_IT", "de_DE"]);
   assert.equal(config.nsis.include, join(root, "electron", "installer.nsh"));

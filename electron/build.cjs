@@ -30,7 +30,7 @@ function buildOptions(platform, arch, backend, nodeLicense) {
       productName: "Repo Board",
       electronVersion: require("electron/package.json").version,
       directories: { output: join(root, "dist", selected.folder) },
-      files: ["main.cjs", "migration.cjs", "install-language.cjs", "icon.png", "icon-alert.png", "package.json"],
+      files: ["main.cjs", "migration.cjs", "install-language.cjs", "updater.cjs", "icon.png", "icon-alert.png", "package.json"],
       extraResources: [
         { from: backend, to: "backend", filter: ["apps/api/dist/**/*", "apps/api/node_modules/**/*", "apps/api/package.json", "electron/api.cjs"] },
         { from: join(backend, "node_modules"), to: "backend/node_modules", filter: ["**/*", "!@repo-board/**/*"] },
@@ -42,7 +42,7 @@ function buildOptions(platform, arch, backend, nodeLicense) {
         { from: join(root, "COPYRIGHT"), to: "COPYRIGHT" },
       ],
       npmRebuild: false,
-      publish: null,
+      publish: { provider: "github", owner: "codi4ninja", repo: "repo-board" },
       win: { icon: join(__dirname, "icon.ico"), signExecutable: false },
       nsis: {
         oneClick: false,
@@ -52,9 +52,9 @@ function buildOptions(platform, arch, backend, nodeLicense) {
         displayLanguageSelector: true,
         installerLanguages: ["ca_ES", "eu_ES", "gl_ES", "es_ES", "en_US", "fr_FR", "pt_PT", "it_IT", "de_DE"],
         include: join(__dirname, "installer.nsh"),
-        artifactName: "Repo Board Setup ${version}.${ext}",
+        artifactName: "Repo-Board-Setup-${version}.${ext}",
       },
-      linux: { icon: join(__dirname, "icon.png"), category: "Utility" },
+      linux: { icon: join(__dirname, "icon.png"), category: "Utility", artifactName: "Repo-Board-${version}-${arch}.${ext}" },
     },
   };
 }
@@ -92,7 +92,7 @@ async function main() {
     execFileSync(process.execPath, [npm, "ci", "--workspace", "@repo-board/api", "--omit=dev", "--no-audit", "--no-fund"], {
       cwd: backend, stdio: "inherit",
     });
-    await build(buildOptions(target, process.arch, backend, nodeLicense));
+    await build({ ...buildOptions(target, process.arch, backend, nodeLicense), publish: "never" });
   } finally {
     if (previousChangelog === undefined) delete process.env.REPO_BOARD_NSIS_CHANGELOG;
     else process.env.REPO_BOARD_NSIS_CHANGELOG = previousChangelog;

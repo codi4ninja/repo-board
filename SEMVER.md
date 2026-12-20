@@ -33,7 +33,7 @@ Criterios:
 
    Comprueba después que en `package-lock.json` solo cambia la línea de versión de `@repo-board/desktop`.
 4. En `CHANGELOG.md`, `## Sin publicar` pasa a `## <versión>` (sin la `v`), con las versiones de más reciente a más antigua.
-5. Se genera el instalador siguiendo [agent/A1_nuevaVersion.md](agent/A1_nuevaVersion.md). El archivo resultante es `Repo Board Setup <versión>.exe`; nunca se sobrescribe un instalador existente.
+5. Se genera el instalador siguiendo [agent/A1_nuevaVersion.md](agent/A1_nuevaVersion.md). El archivo resultante es `Repo-Board-Setup-<versión>.exe`; nunca se sobrescribe un instalador existente. Para publicarlo en GitHub Releases, que es de donde lo toma el actualizador de Electron, se sigue [agent/A2_publicarRelease.md](agent/A2_publicarRelease.md).
 6. No se crean etiquetas, releases ni se publica nada sin petición explícita. Si se crea una etiqueta, es `v<versión>` (por ejemplo, `v1.2.1`).
 
 ## Ejemplos del proyecto

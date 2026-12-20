@@ -127,7 +127,7 @@ $env:NODE_LICENSE = "C:\ruta\a\LICENSE"
 export NODE_LICENSE="/ruta/a/LICENSE"
 ```
 
-En Windows, ejecuta el instalador `.exe` generado y sigue el asistente; después abre Repo Board desde el menú Inicio. El instalador no está firmado y Windows puede mostrar una advertencia. Para actualizar o desinstalar, sal primero desde la bandeja.
+En Windows, ejecuta el instalador `.exe` generado y sigue el asistente; después abre Repo Board desde el menú Inicio. El instalador no está firmado y Windows puede mostrar una advertencia. Una vez instalada, la aplicación se actualiza sola desde las releases de GitHub ([detalles](docs/electron.md#actualizaciones)); para desinstalar o instalar a mano otra versión, sal primero desde la bandeja.
 
 En macOS, abre el `.dmg` y sigue las instrucciones de instalación. En Linux, concede permiso de ejecución al `.AppImage` generado y ejecútalo:
 

@@ -1,7 +1,17 @@
 # Historial de cambios
 
-## 2.0.1
+## Sin publicar
 
+- La aplicación de escritorio se actualiza sola. Busca nuevas versiones en
+  las releases de GitHub al arrancar y cada seis horas, las descarga en
+  segundo plano y pregunta si quieres reiniciar para instalarlas; si eliges
+  «Más tarde», se instalan al salir. El menú de la bandeja incluye «Buscar
+  actualizaciones» y puede desactivarse con `REPO_BOARD_DISABLE_UPDATES=1`.
+  Solo está disponible en Windows y Linux (AppImage); la versión web y
+  Docker no cambian. Para recibirlas hay que instalar a mano esta versión.
+- Al actualizar se conservan los datos y el idioma de la interfaz.
+- El instalador de Windows se llama ahora `Repo-Board-Setup-<versión>.exe`,
+  con guiones, para poder publicarlo en GitHub.
 - Repo Board se distribuye bajo la licencia AGPL 3.0 o posterior, incluida
   también en los paquetes de escritorio.
 

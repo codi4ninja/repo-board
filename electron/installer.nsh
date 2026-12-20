@@ -48,18 +48,20 @@
 !macroend
 
 !macro customInstall
-  ClearErrors
-  FileOpen $0 "$INSTDIR\repo-board-install-language" w
-  IfErrors language_write_error
-  FileWrite $0 "$LANGUAGE"
-  IfErrors language_write_close_error
-  FileClose $0
-  IfErrors language_write_error
-  Goto language_write_done
-  language_write_close_error:
+  ${ifNot} ${isUpdated}
+    ClearErrors
+    FileOpen $0 "$INSTDIR\repo-board-install-language" w
+    IfErrors language_write_error
+    FileWrite $0 "$LANGUAGE"
+    IfErrors language_write_close_error
     FileClose $0
-  language_write_error:
-    MessageBox MB_ICONSTOP "Unable to save the selected language."
-    Abort
-  language_write_done:
+    IfErrors language_write_error
+    Goto language_write_done
+    language_write_close_error:
+      FileClose $0
+    language_write_error:
+      MessageBox MB_ICONSTOP "Unable to save the selected language."
+      Abort
+    language_write_done:
+  ${endIf}
 !macroend

@@ -6,6 +6,7 @@ const { dirname, join, resolve } = require("node:path");
 const { parseEnv } = require("node:util");
 const { applyInstallerLanguage } = require("./install-language.cjs");
 const { acquireStorageGuard, importData, selectInitialData } = require("./migration.cjs");
+const { createUpdater, updatesEnabled } = require("./updater.cjs");
 
 app.setName("Repo Board");
 if (app.isPackaged) {
@@ -16,6 +17,7 @@ const root = resolve(__dirname, "..");
 const origin = "http://127.0.0.1:5173";
 let window;
 let tray;
+let updater;
 let quitting = false;
 let trayTimer;
 const children = new Set();
@@ -155,10 +157,14 @@ async function start() {
   });
   const trayIcon = icon.resize({ width: 32, height: 32, quality: "best" });
   const trayAlertIcon = alertIcon.resize({ width: 32, height: 32, quality: "best" });
+  updater = updatesEnabled({ isPackaged: app.isPackaged, platform: process.platform, env: process.env })
+    ? createUpdater({ autoUpdater: require("electron-updater").autoUpdater, dialog })
+    : undefined;
   tray = new Tray(trayIcon);
   tray.setToolTip("Repo Board");
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "Abrir Repo Board", click: showWindow },
+    ...(updater ? [{ label: "Buscar actualizaciones", click: () => void updater.check({ manual: true }) }] : []),
     { label: "Salir", click: () => { quitting = true; app.quit(); } },
   ]));
   tray.on("double-click", showWindow);
@@ -193,6 +199,7 @@ async function start() {
     await applyInstallerLanguage(window, origin, join(dirname(process.execPath), "repo-board-install-language"));
   }
   showWindow();
+  updater?.start();
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -202,6 +209,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on("before-quit", () => {
     quitting = true;
     clearTimeout(trayTimer);
+    updater?.stop();
     for (const child of children) child.kill();
   });
   app.whenReady().then(start).catch(fail);

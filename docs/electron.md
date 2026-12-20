@@ -4,13 +4,13 @@ La aplicación de escritorio utiliza Electron, la API local y la misma interfaz 
 
 ## Estado
 
-Se dispone de un instalador Windows x64 por usuario. Incluye Electron, Node.js, la API, sus dependencias y la interfaz compilada: **no necesita Node.js ni el proyecto en el equipo de destino**. El instalador no está firmado y Windows puede advertirlo. No incluye actualizaciones automáticas; para actualizar, sal de la aplicación e instala la nueva versión.
+Se dispone de un instalador Windows x64 por usuario. Incluye Electron, Node.js, la API, sus dependencias y la interfaz compilada: **no necesita Node.js ni el proyecto en el equipo de destino**. El instalador no está firmado y Windows puede advertirlo. La aplicación se actualiza sola desde las releases de GitHub (consulta [Actualizaciones](#actualizaciones)); Docker y el desarrollo local no tienen este mecanismo.
 
-El cierre de la ventana la deja en segundo plano. Desde el icono de la bandeja se puede abrir de nuevo o salir; salir detiene la API. Una segunda ejecución abre la ventana existente. La bandeja muestra un punto rojo mientras existan avisos sin leer en cualquier espacio, y el número aparece al situar el cursor sobre el icono.
+El cierre de la ventana la deja en segundo plano. Desde el icono de la bandeja se puede abrir de nuevo, buscar actualizaciones o salir; salir detiene la API. Una segunda ejecución abre la ventana existente. La bandeja muestra un punto rojo mientras existan avisos sin leer en cualquier espacio, y el número aparece al situar el cursor sobre el icono.
 
 ## Instalación y datos
 
-Ejecuta el instalador `Repo Board Setup <versión>.exe` en Windows x64 y sigue el asistente. La instalación es por usuario y no requiere administrador. Antes de actualizar o desinstalar, sal desde el menú de la bandeja.
+Ejecuta el instalador `Repo-Board-Setup-<versión>.exe` en Windows x64 y sigue el asistente. La instalación es por usuario y no requiere administrador. Antes de desinstalar o de instalar a mano una versión sobre otra, sal desde el menú de la bandeja.
 
 El asistente muestra el historial de cambios, que también se incluye como `resources\CHANGELOG.md` en la carpeta de instalación.
 
@@ -25,6 +25,20 @@ Las bases de escritorio y de los modos web/Docker son **independientes**: los ca
 El instalador no incluye el archivo `.env` del proyecto. Si existe `GITHUB_TOKEN` en el entorno de ejecución, la aplicación lo utiliza; en caso contrario se puede conectar desde la interfaz. Las rutas locales relativas nuevas de Databoard se resuelven desde la carpeta Documentos del usuario; las rutas absolutas ya guardadas no se modifican.
 
 La aplicación instalada sirve la interfaz y la API únicamente en `127.0.0.1:5173`, y utiliza el puerto 3001 para impedir el acceso simultáneo a SQLite. Si los puertos están ocupados, muestra un error en lugar de conectarse a otra instancia.
+
+## Actualizaciones
+
+Solo la aplicación de escritorio instalada se actualiza sola. La versión web y Docker se actualizan con el código del proyecto, y el modo `npm run desktop` no consulta actualizaciones.
+
+- Treinta segundos después de arrancar y cada seis horas, la aplicación consulta la última release **publicada** de [codi4ninja/repo-board](https://github.com/codi4ninja/repo-board/releases). Los borradores y las preversiones se ignoran.
+- Si hay una versión posterior, la descarga en segundo plano (si es posible, solo las partes que cambian, gracias al `.blockmap`) y pregunta si quieres reiniciar. Con **Más tarde** se instala al salir desde la bandeja, sin volver a abrir la aplicación, y no se vuelve a preguntar por esa versión.
+- **Buscar actualizaciones** en el menú de la bandeja fuerza la consulta y muestra el resultado o el error. Los fallos de las consultas automáticas, por ejemplo sin conexión, solo se registran.
+- La actualización conserva los datos, los perfiles y el idioma elegido en la interfaz. El idioma del instalador solo se aplica en instalaciones manuales.
+- Para desactivarlas, define `REPO_BOARD_DISABLE_UPDATES=1` en el entorno del proceso. Cada consulta contacta con GitHub y no envía datos del usuario.
+- Solo se actualizan las instalaciones que ya incluyen este mecanismo: quien tenga una versión anterior debe instalar a mano una vez la primera que lo incorpore. El actualizador funciona en Windows y en Linux con AppImage; macOS queda fuera hasta que los paquetes se firmen y notaricen.
+- Como el instalador no está firmado, la integridad de la descarga se comprueba con el SHA-512 de `latest.yml`, publicado en la misma release. Proteger la cuenta de GitHub con verificación en dos pasos es, por tanto, importante.
+
+Para publicar una versión, consulta [agent/A2_publicarRelease.md](../agent/A2_publicarRelease.md).
 
 ## Desarrollo y generación
 
@@ -45,7 +59,7 @@ npm run desktop:dist:mac    # macOS x64 o ARM64: dist/macos (.dmg)
 npm run desktop:dist:linux  # Linux x64 o ARM64: dist/linux (.AppImage)
 ```
 
-La arquitectura es la del Node.js utilizado. El empaquetado incluye una copia de ese Node.js y crea las dependencias de producción en una carpeta temporal aislada. Si su licencia no está junto al ejecutable o en su directorio padre, indica su ruta mediante la variable de entorno `NODE_LICENSE`. No se incluyen `.env` ni los datos del proyecto. Los paquetes de macOS y Linux no se han validado todavía; macOS puede requerir firma y notarización para su distribución.
+La arquitectura es la del Node.js utilizado. El empaquetado incluye una copia de ese Node.js y crea las dependencias de producción en una carpeta temporal aislada. Además del instalador, la generación crea `latest.yml` y el `.blockmap` que usa el actualizador; no sube nada a GitHub. Si su licencia no está junto al ejecutable o en su directorio padre, indica su ruta mediante la variable de entorno `NODE_LICENSE`. No se incluyen `.env` ni los datos del proyecto. Los paquetes de macOS y Linux no se han validado todavía; macOS puede requerir firma y notarización para su distribución.
 
 Para preparar una versión nueva según SemVer, consulta el [guion de empaquetado](../agent/A1_nuevaVersion.md).
 
@@ -56,4 +70,4 @@ npm run test -w @repo-board/desktop
 npm run test:packaged -w @repo-board/desktop
 ```
 
-La segunda prueba es para Windows y necesita generar primero el paquete y conservar la carpeta `dist/windows/win-unpacked` hasta terminarla; después puede eliminarse junto con el `.blockmap` y `builder-debug.yml`. Ambas requieren los puertos de la aplicación libres. La prueba empaquetada utiliza datos temporales y comprueba el arranque real, la interfaz y la API; no instala ni modifica los datos existentes. Quedan pendientes la firma digital y la validación del asistente de instalación y la desinstalación en un equipo limpio.
+La segunda prueba es para Windows y necesita generar primero el paquete y conservar la carpeta `dist/windows/win-unpacked` hasta terminarla; después puede eliminarse junto con `builder-debug.yml`. Conserva `latest.yml` y el `.blockmap` hasta publicar la release. Ambas requieren los puertos de la aplicación libres. La prueba empaquetada utiliza datos temporales y comprueba el arranque real, la interfaz y la API; no instala ni modifica los datos existentes. Quedan pendientes la firma digital y la validación del asistente de instalación y la desinstalación en un equipo limpio.
