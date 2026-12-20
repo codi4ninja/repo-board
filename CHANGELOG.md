@@ -1,6 +1,6 @@
 # Historial de cambios
 
-## Sin publicar
+## 2.1.0
 
 - La aplicación de escritorio se actualiza sola. Busca nuevas versiones en
   las releases de GitHub al arrancar y cada seis horas, las descarga en
