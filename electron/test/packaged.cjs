@@ -49,6 +49,8 @@ test("la aplicación empaquetada arranca sin Node externo y sirve la API y la in
   }, `La aplicación empaquetada no arrancó: ${output}`);
   await access(join(userData, "data", "repo-board.sqlite"));
   await access(join(root, "dist", "windows", "win-unpacked", "resources", "CHANGELOG.md"));
+  await access(join(root, "dist", "windows", "win-unpacked", "resources", "LICENSE"));
+  await access(join(root, "dist", "windows", "win-unpacked", "resources", "COPYRIGHT"));
 
   const html = await (await fetch(origin)).text();
   assert.match(html, /<div id="root">/);

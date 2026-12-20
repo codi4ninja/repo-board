@@ -1,6 +1,7 @@
 {
   "name": "@repo-board/api",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "node --env-file=../../.env --import tsx --watch src/start.ts",

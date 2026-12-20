@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 2.0.1
+
+- Repo Board se distribuye bajo la licencia AGPL 3.0 o posterior, incluida
+  también en los paquetes de escritorio.
+
 ## 2.0.0
 
 - Conecta varias cuentas de GitHub.com y Bitbucket Cloud y combina sus

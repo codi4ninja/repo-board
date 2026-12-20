@@ -27,6 +27,12 @@ En desarrollo, Vite sirve la interfaz y reenvía `/api` a Fastify. En Docker, Ng
 
 Consulta el [manual de ejecución](HOWTO.md), la [especificación](docs/especificaciones-repo-board.md) y los detalles de [Electron](docs/electron.md).
 
+## Licencia
+
+Repo Board se distribuye bajo la [GNU Affero General Public License, versión 3
+o posterior](LICENSE) (AGPL-3.0-or-later). Consulta el [aviso de copyright](COPYRIGHT).
+Las dependencias de terceros mantienen sus propias licencias.
+
 ## Requisitos
 
 - Docker Desktop con Docker Compose, o Node.js 22+ para desarrollo local.

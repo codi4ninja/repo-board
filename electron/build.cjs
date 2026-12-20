@@ -38,6 +38,8 @@ function buildOptions(platform, arch, backend, nodeLicense) {
         { from: process.execPath, to: nodeName },
         { from: nodeLicense, to: "node-LICENSE" },
         { from: join(root, "CHANGELOG.md"), to: "CHANGELOG.md" },
+        { from: join(root, "LICENSE"), to: "LICENSE" },
+        { from: join(root, "COPYRIGHT"), to: "COPYRIGHT" },
       ],
       npmRebuild: false,
       publish: null,

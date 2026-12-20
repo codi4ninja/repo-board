@@ -28,6 +28,16 @@ test("se rechazan plataformas y arquitecturas no admitidas", () => {
   assert.doesNotThrow(() => buildOptions("linux", "arm64", "backend", "license"));
 });
 
+test("la licencia y el aviso de copyright se incluyen en cada paquete", () => {
+  for (const platform of ["win32", "darwin", "linux"]) {
+    const { config } = buildOptions(platform, "x64", "backend", "license");
+    for (const name of ["LICENSE", "COPYRIGHT"]) {
+      assert.ok(config.extraResources.some((resource) =>
+        resource.from === join(root, name) && resource.to === name));
+    }
+  }
+});
+
 test("el historial de cambios se incluye en el paquete", () => {
   const { config } = buildOptions("win32", "x64", "backend", "license");
   assert.ok(config.extraResources.some((resource) =>
