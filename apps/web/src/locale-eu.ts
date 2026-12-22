@@ -12,6 +12,7 @@ const catalog = {
     "Sin datos": "Daturik ez",
     "Caducidad del token": "Tokenaren iraungitze-data",
     "Cargando…": "Kargatzen…",
+    "No se pudo mostrar el diagrama Mermaid.": "Ezin izan da Mermaid diagrama erakutsi.",
     "¿Cómo obtenerlo?": "Nola lortu?",
     "Correo de Atlassian": "Atlassianeko helbide elektronikoa",
     "No se encontró la ayuda para {provider} ({language}).": "Ez da aurkitu {provider} ({language}) hornitzailearen laguntza.",

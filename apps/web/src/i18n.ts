@@ -36,6 +36,7 @@ const catalan = {
   "Sin datos": "Sense dades",
   "Caducidad del token": "Caducitat del token",
   "Cargando…": "Carregant…",
+  "No se pudo mostrar el diagrama Mermaid.": "No s'ha pogut mostrar el diagrama Mermaid.",
   "¿Cómo obtenerlo?": "Com obtenir-lo?",
   "Correo de Atlassian": "Correu d’Atlassian",
   "No se encontró la ayuda para {provider} ({language}).": "No s'ha trobat l'ajuda per a {provider} ({language}).",

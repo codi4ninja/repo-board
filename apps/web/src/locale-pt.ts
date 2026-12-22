@@ -12,6 +12,7 @@ const catalog = {
     "Sin datos": "Sem dados",
     "Caducidad del token": "Validade do token",
     "Cargando…": "A carregar…",
+    "No se pudo mostrar el diagrama Mermaid.": "Não foi possível mostrar o diagrama Mermaid.",
     "¿Cómo obtenerlo?": "Como obter?",
     "Correo de Atlassian": "Email da Atlassian",
     "No se encontró la ayuda para {provider} ({language}).": "Não foi encontrada ajuda para {provider} ({language}).",

@@ -95,6 +95,8 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .doc-content code { padding: calc(1 * var(--layout-px)) calc(5 * var(--layout-px)); color: #9a4f0c; background: #fdf0e1; border-radius: calc(4 * var(--layout-px)); font-size: 0.875em; }
 .doc-content pre { overflow-x: auto; padding: calc(12 * var(--layout-px)); background: #f6f7f9; border-radius: calc(8 * var(--layout-px)); }
 .doc-content pre code { padding: 0; color: inherit; background: transparent; }
+.mermaid-diagram { overflow-x: auto; margin: 0 0 calc(12 * var(--layout-px)); }
+.mermaid-diagram svg { display: block; height: auto; }
 .doc-content blockquote { margin: 0 0 calc(12 * var(--layout-px)); padding: calc(2 * var(--layout-px)) calc(14 * var(--layout-px)); color: #68727d; border-left: 3px solid #f3d3ad; }
 .doc-content table { width: 100%; margin: 0 0 calc(14 * var(--layout-px)); border-collapse: collapse; font-size: 0.8125rem; }
 .doc-content th { padding: calc(8 * var(--layout-px)) calc(10 * var(--layout-px)); color: #6b4a2a; background: #fbf5ee; font-size: 0.8125rem; text-align: left; border-bottom: 1px solid #f0e2d2; }

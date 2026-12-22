@@ -180,7 +180,7 @@ Segunda página de la aplicación (icono naranja junto al título «repoboard»)
 
 En «Columnas», arrastra el asa de cada columna o usa las flechas del teclado para cambiar su posición. El orden se guarda por fuente; las columnas nuevas se añaden al final.
 
-Para añadir un documento Markdown, elige «Documento Markdown (.md)» e indica su URL HTTP o HTTPS, incluida una URL de GitHub. Se muestra en el lector del panel y se puede recargar o abrir en otra ventana. Como en la documentación de fuentes, el HTML crudo no se interpreta y las imágenes se sustituyen por su texto alternativo. Los enlaces web anteriores siguen funcionando como antes.
+Para añadir un documento Markdown, elige «Documento Markdown (.md)» e indica su URL HTTP o HTTPS, incluida una URL de GitHub. Se muestra en el lector del panel y se puede recargar o abrir en otra ventana. Se representan los diagramas de bloques Mermaid; si un diagrama falla, se muestra su código. Como en la documentación de fuentes, el HTML crudo no se interpreta y las imágenes se sustituyen por su texto alternativo. Los enlaces web anteriores siguen funcionando como antes.
 
 **Fuentes admitidas** (archivos `.csv`, `.json`, `.xml` y `.rss`/`.atom`, hasta 10 MB y 20.000 filas). En «Ubicación del archivo» se acepta:
 
@@ -198,7 +198,7 @@ fuente. En modo automático se usa la única cuenta aplicable; si hay varias,
 elige una. Las rutas abreviadas sin URL usan el proveedor de la cuenta elegida.
 Las credenciales no se envían a URLs web genéricas.
 
-**Documentación de una fuente.** Si junto al archivo existe otro con el mismo nombre y extensión `.md` (por ejemplo `ventas.md` junto a `ventas.csv`, en la misma ubicación y rama), aparece un icono de información junto al de recarga que abre su contenido en un modal. Se admite Markdown con tablas; el HTML crudo no se interpreta, las imágenes se sustituyen por su texto alternativo y solo se enlazan URLs `http(s)`. Los `.md` de ejemplo están en [ejemplos/](ejemplos).
+**Documentación de una fuente.** Si junto al archivo existe otro con el mismo nombre y extensión `.md` (por ejemplo `ventas.md` junto a `ventas.csv`, en la misma ubicación y rama), aparece un icono de información junto al de recarga que abre su contenido en un modal. Se admite Markdown con tablas y diagramas Mermaid; el HTML crudo no se interpreta, las imágenes se sustituyen por su texto alternativo y solo se enlazan URLs `http(s)`. Los `.md` de ejemplo están en [ejemplos/](ejemplos).
 
 **Actualización automática.** Mientras una fuente de datos está abierta se vuelve a leer sola. En Ajustes de Databoard (icono junto al nombre del espacio) se define el intervalo general y, por fuente, uno propio o desactivar la actualización. El intervalo se escribe como un número entero de **minutos** entre 1 y 1440; no se admiten unidades ni decimales. Los documentos Markdown se recargan manualmente desde su panel.
 

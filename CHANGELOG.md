@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 2.2.0
+
+- El lector Markdown y la documentación de las fuentes muestran diagramas
+  Mermaid, incluidos sus colores y etiquetas; si fallan, muestran su código.
+
 ## 2.1.0
 
 - La aplicación de escritorio se actualiza sola. Busca nuevas versiones en

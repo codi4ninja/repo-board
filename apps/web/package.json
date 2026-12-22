@@ -19,6 +19,7 @@
     "fflate": "^0.8.2",
     "lexical": "^0.48.0",
     "lucide-react": "^0.475.0",
+    "mermaid": "^11.17.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "^10.1.0",
